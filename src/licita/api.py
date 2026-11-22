@@ -67,22 +67,31 @@ def create_app(
         data: dict[str, Any] = json.loads(p.read_text("utf-8"))
         return data
 
+    # feed data per tender, kept for the life of the process: a lookup by number scans the
+    # table (~150 ms), once per inbox row made the inbox take 3 s
+    feed: dict[str, dict[str, Any]] = {}
+
     def _tender(n: str) -> dict[str, Any]:
+        if n in feed:
+            return feed[n]
         store = Store(cfg.placsp.db_path)
         try:
             t = store.get(n)
         finally:
             store.close()
-        if t is None:
-            return {}
-        return {
-            "buyer": t.buyer,
-            "url": t.url,
-            "budget_eur": t.budget_eur,
-            "estimated_value_eur": t.estimated_value_eur,
-            "deadline": t.deadline,
-            "cpvs": t.cpvs,
-        }
+        feed[n] = (
+            {}
+            if t is None
+            else {
+                "buyer": t.buyer,
+                "url": t.url,
+                "budget_eur": t.budget_eur,
+                "estimated_value_eur": t.estimated_value_eur,
+                "deadline": t.deadline,
+                "cpvs": t.cpvs,
+            }
+        )
+        return feed[n]
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
