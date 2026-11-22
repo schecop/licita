@@ -1,11 +1,15 @@
 entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20913966
 title: Asistencia técnica en tecnología PPM de Opentext  con destino a la Dirección General de la Policía.
 split: heldout
-status: draft
-labelled_by: null
-labelled_on: null
-decision: null
-deciding_clause: null
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PPT
+  page: 25
+  quote: Certificación oficial de OPENTEXT (antes MICROFOCUS, antes HP)
 fields:
   economic_solvency:
     value:
@@ -19,8 +23,9 @@ fields:
       doc: PCAP
       page: 6
       quote: por importe igual o superior de 133.258,34 euros impuestos excluidos.
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   technical_solvency:
     value:
       any_of: false
@@ -37,72 +42,99 @@ fields:
       doc: PCAP
       page: 6
       quote: Deberá ser igual o superior a 62.187,22 euros impuestos excluidos.
+    checked: confirmed
+    confidence: high
+    note: 'Both cumulative ("se acreditará mediante lo siguiente: 1) ... 2) ..."): similar services (same
+      first three CPV digits) >= 62,187.22, and the technical staff with CVs that meet the PPT minimums
+      (PCAP p6-7).'
     model_check: verified
-    checked: null
   certifications:
-    value: null
-    where: null
+    value: []
+    where: absent
+    checked: corrected
+    confidence: high
+    note: No company certification. The OpenText certification is required of the person (PPT p25), so
+      it is in required_staff.
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p6
-    - PCAP p29
-    - PCAP p48
-    - PCAP p7
   classification:
     value: null
-    where: null
-    model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p6
-    - PCAP p29
-    - PCAP p48
-    - PCAP p7
-  contract_object:
-    value: Prestación de servicios de soporte, evolución, optimización y gobierno funcional de la plataforma
-      OpenText PPM (CONTRATOSPOL).
-    where:
-      doc: PPT
-      page: 16
-      quote: soporte, evolución, optimización y gobierno funcional
-    model_check: verified
-    checked: null
-  required_staff:
-    value:
-    - Coordinador técnico del servicio, integrado en la plantilla de la empresa contratada; número, titulación
-      y experiencia mínima no constan en los fragmentos.
-    - Director técnico (apartado 5.1); número, titulación y experiencia mínima no constan en los fragmentos.
     where:
       doc: PCAP
-      page: 8
-      quote: La empresa contratada deberá designar un coordinador técnico integrado en su propia plantilla
+      page: 7
+      quote: 'CLASIFICACIÓN. No procede.'
+      waived: true
+    checked: corrected
+    confidence: high
+    model_check: not_found
+  contract_object:
+    value: Servicio integral de asistencia técnica especializada en la plataforma OpenText PPM (CONTRATOSPOL)
+      para el Área de Informática de la Dirección General de la Policía
+    where:
+      doc: PPT
+      page: 7
+      quote: El objeto del presente contrato es la prestación de un servicio integral de asistencia técnica
+        especializada en la plataforma tecnológica OpenText PPM
+    checked: corrected
+    confidence: high
+    note: Same meaning; the draft quoted a phrase on PPT p16 instead of the object clause (2. OBJETO DEL
+      CONTRATO, p7).
     model_check: verified
-    checked: null
+  required_staff:
+    value:
+    - 'Técnico de Sistemas / Administrador OpenText PPM (1, 1,408 horas): mínimo Ingeniería Técnica; certificación
+      oficial de OpenText (antes Micro Focus, antes HP) en el entorno PPM; 12 años como consultor o técnico
+      de sistemas PPM (administración en Windows, tuning, Java/C/C++/XML); español nativo e inglés técnico
+      alto.'
+    where:
+      doc: PCAP
+      page: 7
+      quote: debiendo contar, como mínimo, con una persona que reúna los requisitos establecidos en dicho
+        Pliego
+    checked: corrected
+    confidence: high
+    note: The profile is in PPT Anexo I (p24, 1 resource, 1,408 h) and Anexo II (p25). The draft listed
+      the coordinator (an obligation, not a profile with requirements) and the Director Técnico, who
+      is the Police's own.
+    model_check: verified
   budget_eur:
     value: 88838.89
     where:
       doc: PCAP
       page: 5
       quote: 'Importe sin impuestos: 88.838,89 €'
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   estimated_value_eur:
     value: 177677.78
     where:
       doc: PCAP
       page: 4
       quote: El importe del mismo asciende a 177.677,78 € IVA no incluido.
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   max_duration_months:
-    value: null
-    where: null
+    value: 24
+    where:
+      doc: PCAP
+      page: 6
+      quote: Se prevé la posibilidad de una prórroga adicional de hasta DOCE (12) MESES
+    checked: corrected
+    confidence: high
+    note: 12 months (6.1, same page) + one 12-month extension. The model found nothing.
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p5
-    - PCAP p27
-    - PCAP p4
-    - PCAP p31
-notes: ''
+  execution_place:
+    value: 'En las dependencias de la Policía en Madrid, de lunes a viernes, ocho horas diarias bajo su control de presencia.'
+    where:
+      doc: PPT
+      page: 20
+      quote: 'Los trabajos se realizarán en las dependencias del centro directivo'
+    checked: corrected
+    confidence: high
+    note: 'New field (22 Nov), no draft. '
+notes: 'Decision no_go: the only resource must hold an official OpenText PPM certification and 12 years
+  administering and tuning PPM (PPT p25), and work full time on the Police premises in Madrid, 8 hours
+  a day under their attendance control (PPT p20). The company has neither the certified specialist
+  nor anyone in Madrid; it would have to hire one specific person for a 1-person contract. Money,
+  region and solvency would pass.'

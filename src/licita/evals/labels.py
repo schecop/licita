@@ -33,6 +33,9 @@ class FieldLabel(_Strict):
     value: Any = None
     where: Where | Literal["absent"] | None = None  # None only in a draft
     checked: Literal["confirmed", "corrected"] | None = None
+    # how sure the labeller is; "low" fields go to a person to check (data/labels/README.md)
+    confidence: Literal["high", "low"] | None = None
+    note: str | None = None
     # left by the draft, for the labeller: ignored by the scoring
     model_check: str | None = None
     look_at: list[str] | None = None
@@ -50,6 +53,9 @@ class Label(_Strict):
     status: Literal["draft", "done"]
     labelled_by: str | None = None
     labelled_on: date | None = None
+    # a person who checked a label someone else (or a model) made: the decision, every
+    # low-confidence field and a random sample of the rest
+    checked_by: str | None = None
     decision: Literal["go", "no_go"] | None = None
     deciding_clause: Where | None = None
     fields: dict[str, FieldLabel]

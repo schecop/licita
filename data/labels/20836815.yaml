@@ -1,11 +1,16 @@
 entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20836815
 title: Contratación del proyecto de Data Driven para el Consorcio de la Zona Franca de Barcelona.
 split: dev
-status: draft
-labelled_by: null
-labelled_on: null
-decision: null
-deciding_clause: null
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: pablo
+decision: go
+deciding_clause:
+  doc: PCAP
+  page: 8
+  quote: El importe mínimo acumulado sin IVA de dichos trabajos en el mejor de los tres últimos años
+    será igual o superior a 106.903,65 €
 fields:
   economic_solvency:
     value:
@@ -20,8 +25,9 @@ fields:
       page: 8
       quote: por importe mínimo igual o superior a 1,5 veces el valor anual medio del contrato, esto es,
         229.079,25 €
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   technical_solvency:
     value:
       any_of: false
@@ -30,89 +36,124 @@ fields:
         amount_eur: 106903.65
         multiple: 0.7
         base: annual_value
+      - kind: other
+        amount_eur: null
+        multiple: null
+        base: null
     where:
       doc: PCAP
       page: 8
       quote: El importe mínimo acumulado sin IVA de dichos trabajos en el mejor de los tres últimos años
         será igual o superior a 106.903,65 €
+    checked: corrected
+    confidence: high
+    note: 'The draft missed the second criterion, same page: "Adicionalmente, el licitador deberá
+      acreditar como mínimo la ejecución de los siguientes proyectos en el curso de los tres (3) últimos
+      años: 2 o más proyectos Data Driven ejecutados de inicio a fin. 2 o más servicios de mantenimiento
+      de plataformas de datos." Labelled as one `other` criterion (one clause, two items).'
     model_check: verified
-    checked: null
   certifications:
     value: []
-    where: null
+    where: absent
+    checked: corrected
+    confidence: low
+    note: PPT p28 asks ISO 27001 "o equivalente" and ENS certification of the public cloud platform
+      used, "en el caso que resulte necesario", plus following CZFB's ISO 27001 procedures. Read as
+      execution conditions on the platform, not a certification the bidder must hold to take part.
+      Not decisive either way (the company holds ISO 27001 and ENS medio). Pablo to check.
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p8
-    - PCAP p56
-    - PPT p28
-    - PCAP p34
   classification:
     value: null
-    where: null
+    where:
+      doc: PCAP
+      page: 8
+      quote: Acreditación de la solvencia económica y técnica mediante clasificación
+      waived: true
+    checked: corrected
+    confidence: high
+    note: The box ticked is NO (seen on the rendered page; text extraction loses the tick and shows
+      "SI / NO"). Solvency is by F.2 only.
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p8
-    - PCAP p56
-    - PPT p28
-    - PCAP p34
   contract_object:
-    value: Proyecto Data Driven para el CZFB
+    value: Servicios de ejecución del proyecto de Data Driven para el Consorci de la Zona Franca Barcelona
     where:
       doc: PCAP
       page: 4
-      quote: La contratación del proyecto Data Driven para el CZFB se va a realizar conjuntamente
+      quote: El objeto del presente contrato comprende los servicios de ejecución para la contratación
+        del proyecto de Data Driven
+    checked: corrected
+    confidence: high
+    note: Same value; the draft quoted the lots justification, not A.1 Objeto del contrato.
     model_check: verified
-    checked: null
   required_staff:
     value:
-    - 'Project Manager (1 perfil): formación universitaria en tecnologías de la información o ámbito equivalente;
-      experiencia mínima de 5 años en dirección de proyectos tecnológicos, de los cuales al menos 2 en
-      proyectos con participación de la Administración Pública.'
-    - 'Business Analyst (número no indicado en el pliego): formación universitaria en tecnologías de la
-      información o ámbito equivalente; experiencia mínima de 3 años en análisis de negocio y desarrollo
-      de soluciones de Business Intelligence de inicio a fin.'
-    - 'Data Engineer (número no indicado en el pliego): formación universitaria en tecnologías de la información
-      o ámbito equivalente; experiencia mínima de 3 años en desarrollo de pipelines y procesos de datos
-      en entornos de producción.'
-    - 'Cloud Engineer (número no indicado en el pliego): formación universitaria en tecnologías de la
-      información o ámbito equivalente; experiencia mínima de 3 años en administración de infraestructura
-      cloud y automatización de despliegues.'
-    - 'Data Arquitect (número no indicado en el pliego): formación universitaria en tecnologías de la
-      información o ámbito equivalente; experiencia mínima de 5 años en arquitectura de datos, con al
-      menos 2 proyectos acreditados de integración de datos multiorganizacional.'
-    - 'Data Governance Lead (número no indicado en el pliego): formación universitaria en tecnologías
-      de la información o ámbito equivalente; experiencia mínima de 5 años en gobierno del dato o protección
-      de datos, con experiencia acreditada.'
+    - 'Project Manager (1): formación universitaria en TI o equivalente; 5 años en dirección de proyectos
+      tecnológicos, 2 de ellos con la Administración Pública.'
+    - 'Business Analyst (1): formación universitaria en TI o equivalente; 3 años en análisis de negocio
+      y soluciones de Business Intelligence.'
+    - 'Data Engineer (1): formación universitaria en TI o equivalente; 3 años en pipelines y procesos
+      de datos en producción.'
+    - 'Cloud Engineer (1): formación universitaria en TI o equivalente; 3 años en infraestructura cloud
+      y automatización de despliegues.'
+    - 'Data Arquitect (1): formación universitaria en TI o equivalente; 5 años en arquitectura de datos,
+      2 proyectos de integración de datos multiorganizacional.'
+    - 'Data Governance Lead (1): formación universitaria en TI o equivalente; 5 años en gobierno del
+      dato o protección de datos.'
+    - 'Data Scientist (1): formación universitaria en TI o equivalente; 3 años poniendo en producción
+      modelos de Machine Learning.'
     where:
       doc: PCAP
-      page: 10
-      quote: Experiencia mínima de 5 años en dirección de proyectos tecnológicos
+      page: 9
+      quote: se compromete a adscribir a la ejecución del contrato los medios personales relacionados
+        a continuación
+    checked: corrected
+    confidence: high
+    note: 7 profiles, 1 each (table on PCAP p9); the draft said "número no indicado" and missed the
+      Data Scientist (PCAP p11).
     model_check: verified
-    checked: null
   budget_eur:
     value: 305439
     where:
       doc: PCAP
       page: 5
       quote: TOTAL 255.000,00 € 50.439,00 € 305.439,00 €
+    checked: confirmed
+    confidence: high
+    note: 'PBL sin IVA: fixed part 173,681 + hours pool 131,758 (2 years). Confirmed by the breakdown
+      on p6 ("TOTAL PBL sin IVA 305.439,00 €").'
     model_check: verified
-    checked: null
   estimated_value_eur:
     value: 503076.4
     where:
       doc: PCAP
       page: 6
       quote: VALOR ESTIMADO TOTAL EN CIFRAS   503.076,40 €
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   max_duration_months:
     value: 60
     where:
       doc: PCAP
       page: 7
       quote: La duración máxima del contrato será de cinco (5) años.
+    checked: confirmed
+    confidence: high
+    note: 2 years initial + three 1-year extensions.
     model_check: verified
-    checked: null
-notes: ''
+  execution_place:
+    value: 'Online y/o presencial; al menos el 75 % de las sesiones in situ en las oficinas del CZFB (Barcelona).'
+    where:
+      doc: PCAP
+      page: 17
+      quote: 'al menos el 75% de las sesiones se realizarán in-situ en las oficinas del CZFB'
+    checked: corrected
+    confidence: high
+    note: 'New field (22 Nov), no draft. '
+notes: 'Decision go: within budget (VE 503k <= 600k), Barcelona, the core of the company (data engineering,
+  BI, cloud). Solvency met with margin: turnover 1.4M vs 229k; similar services 900k vs 107k. Open
+  points for a consultant, not blockers: the extra requirement of 2 Data Driven projects end to end
+  + 2 data-platform maintenance services in 3 years (plausible for this company, but the profile does
+  not list projects), and 7 named profiles incl. a Data Scientist with 3 years of ML in production
+  (the profile does not mention ML). Deciding clause: technical solvency, the bar that matters most
+  for an 18-person firm.'

@@ -3,11 +3,16 @@ title: Continuación del desarrollo de la aplicación de Gestión de Órganos Co
   del convenio específico de colaboración tecnológica-informática entre las Universidades de Valencia
   (Estudi General), Politécnica de Valencia, de Alicante, Jaume I de Castellón y Miguel Hernández de Elche.
 split: heldout
-status: draft
-labelled_by: null
-labelled_on: null
-decision: null
-deciding_clause: null
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: go
+deciding_clause:
+  doc: PCAP
+  page: 6
+  quote: Se consideran de igual o similar naturaleza los servicios de desarrollo y/o mantenimiento de
+    aplicaciones desarrollados con el conjunto de tecnologías expuestas en el framework de desarrollo UJI.
 fields:
   economic_solvency:
     value:
@@ -26,28 +31,35 @@ fields:
       page: 5
       quote: Los licitadores deberán acreditar un patrimonio neto positivo, o bien ratio entre activos
         y pasivos exigibles superior a la unidad.
+    checked: confirmed
+    confidence: high
+    note: Positive net worth or assets/liabilities > 1 (other). Only the proposed winner proves it.
     model_check: verified
-    checked: null
   technical_solvency:
-    value: null
-    where: null
+    value:
+      any_of: false
+      criteria:
+      - kind: similar_services
+        amount_eur: 23275
+        multiple: 0.7
+        base: annual_value
+    where:
+      doc: PCAP
+      page: 6
+      quote: El importe anual acumulado en el año de mayor ejecución deberá ser igual o superior a 23.275,00
+        € (IVA excluido), equivalente al 70 % de la anualidad media del contrato.
+    checked: corrected
+    confidence: high
+    note: The model found nothing (the clause starts at the foot of p5 and continues on p6). Similar =
+      development or maintenance with the UJI framework technologies (Java 21, Spring, Jersey, Sencha
+      ExtJS; Anexo III of the PPT).
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p12
-    - PCAP p13
-    - PCAP p32
-    - PCAP p5
   certifications:
-    value: null
-    where: null
+    value: []
+    where: absent
+    checked: corrected
+    confidence: high
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p12
-    - PCAP p13
-    - PCAP p32
-    - PCAP p5
   classification:
     value: null
     where:
@@ -55,55 +67,76 @@ fields:
       page: 12
       quote: Para los contratos de servicios no será exigible la clasificación
       waived: true
+    checked: confirmed
+    confidence: high
     model_check: explicit_none
-    checked: null
   contract_object:
-    value: null
-    where: null
+    value: Mantenimiento y desarrollo de nuevas funcionalidades en la aplicación de Gestión de Órganos
+      Colegiados (GOC)
+    where:
+      doc: PCAP
+      page: 1
+      quote: llevar a cabo el mantenimiento y el desarrollo de nuevas funcionalidades en la aplicación de
+        Gestión de Órganos Colegiados
+    checked: corrected
+    confidence: high
+    note: The model found nothing; it is C1 Objeto del contrato.
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p23
-    - PCAP p6
-    - PCAP p24
-    - PCAP p7
   required_staff:
     value:
-    - 'Un programador senior, como mínimo, con los conocimientos técnicos indicados en la solvencia técnica
-      (número mínimo: 1; titulación y experiencia mínima no constan en el fragmento)'
-    - 'Un coordinador técnico o responsable, integrado en la plantilla de la empresa contratista (número
-      mínimo: 1; titulación y experiencia no constan)'
+    - Programador senior (como mínimo 1) con los conocimientos técnicos de la solvencia técnica (framework
+      UJI).
     where:
       doc: PCAP
       page: 6
       quote: como mínimo un programador senior que pueda aportar los conocimientos a nivel técnico indicados
         en la solvencia técnica
+    checked: corrected
+    confidence: high
+    note: The draft added "un coordinador técnico integrado en la plantilla", which this pliego does not
+      ask for (it only asks for "un representante único de la empresa", PCAP p2).
     model_check: verified
-    checked: null
   budget_eur:
     value: 33250
     where:
       doc: PCAP
       page: 3
       quote: Base imponible (IVA excluido) 33.250,00 €
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   estimated_value_eur:
-    value: null
-    where: null
+    value: 33250
+    where:
+      doc: PCAP
+      page: 3
+      quote: 'D3.- Valor estimado del contrato: 33.250,00 euros'
+    checked: corrected
+    confidence: high
+    note: The model found nothing; no extensions, so VE = budget.
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p3
-    - PCAP p10
-    - PCAP p4
-    - PCAP p19
   max_duration_months:
     value: 12
     where:
       doc: PCAP
       page: 2
-      quote: 'Posibilidad de prórroga: NO'
+      quote: 'Plazo máximo de ejecución: 1 año'
+    checked: corrected
+    confidence: high
+    note: 'Same value; the draft quoted "Posibilidad de prórroga: NO", which does not state the year.'
     model_check: verified
-    checked: null
-notes: ''
+  execution_place:
+    value: 'En las instalaciones del adjudicatario; excepcionalmente en la Universitat Jaume I.'
+    where:
+      doc: PCAP
+      page: 2
+      quote: 'Los trabajos se desarrollarán en las instalaciones del adjudicatario'
+    checked: corrected
+    confidence: high
+    note: 'New field (22 Nov), no draft. '
+notes: 'Decision go: custom Java development and maintenance of an open-source app for five Valencian
+  universities, worked from the company''s own offices (PCAP p2), 950 hours, 33,250. Solvency is light
+  (positive net worth; similar services >= 23,275 in the best year with the UJI stack). The open point
+  for a consultant: the stack (Java/Spring/Jersey/Sencha ExtJS) is not named in the profile, which says
+  custom software in general, and the 35 EUR/hour price ceiling is low for a Barcelona firm. Still a
+  bid a consultant would put in front of this company. The draft classification and budget were right.'

@@ -2,15 +2,20 @@ entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContrat
 title: Renovacion de licencias  y soporte del software de medicion de nivel reputacion en ciberseguridad,
   bitsight.
 split: dev
-status: draft
-labelled_by: null
-labelled_on: null
-decision: null
-deciding_clause: null
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PCAP
+  page: 13
+  quote: la empresa licitadora está en posesión de los permisos y acuerdos necesarios para comercializar
+    los productos solicitados
 fields:
   economic_solvency:
     value:
-      any_of: true
+      any_of: false
       criteria:
       - kind: turnover
         amount_eur: null
@@ -20,8 +25,13 @@ fields:
       doc: PCAP
       page: 13
       quote: deberá ser al menos una vez y media el valor anual del contrato
+    checked: corrected
+    confidence: high
+    note: 'Only any_of changed (true -> false): the pliego says "uno de los dos documentos que se relacionan
+      a continuación" but lists only one (turnover). 1.5 x 110,000 / 3 years = 55,000. The RC insurance
+      (requirement 2.12, condition 18, p21) is an obligation of the winner with no amount, not a solvency
+      means.'
     model_check: verified
-    checked: null
   technical_solvency:
     value:
       any_of: false
@@ -35,70 +45,77 @@ fields:
       page: 13
       quote: la empresa licitadora está en posesión de los permisos y acuerdos necesarios para comercializar
         los productos solicitados
+    checked: confirmed
+    confidence: high
+    note: A declaration of being authorised to resell the product (Bitsight).
     model_check: verified
-    checked: null
   certifications:
-    value: null
-    where: null
+    value: []
+    where: absent
+    checked: corrected
+    confidence: high
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p13
-    - PCAP p12
-    - PCAP p5
-    - PCAP p21
   classification:
     value: null
-    where: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: Not mentioned (Renfe-Operadora is not a poder adjudicador and contracts under its own Instrucción).
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p13
-    - PCAP p12
-    - PCAP p5
-    - PCAP p21
   contract_object:
-    value: null
-    where: null
+    value: Renovación y contratación del servicio soporte del software de medición del nivel de reputación
+      en ciberseguridad, Bitsight
+    where:
+      doc: PCAP
+      page: 3
+      quote: LA RENOVACIÓN Y CONTRATACIÓN DEL SERVICIO SOPORTE DEL SOFTWARE DE MEDICIÓN DEL NIVEL DE REPUTACIÓN
+        EN CIBERSEGURIDAD, BITSIGHT
+    checked: corrected
+    confidence: high
+    note: The model found nothing; it is clause 1.1 OBJETO on p3. PPT p2 adds that the licences renew
+      the Bitsight tool Renfe already uses.
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p23
-    - PCAP p22
-    - PCAP p21
-    - PCAP p14
   required_staff:
     value: null
-    where: null
+    where: absent
+    checked: corrected
+    confidence: high
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p23
-    - PCAP p22
-    - PCAP p21
-    - PCAP p14
   budget_eur:
     value: 110000
     where:
       doc: PCAP
       page: 4
       quote: asciende a 110.000,00 € (ciento diez mil euros) IVA excluido
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   estimated_value_eur:
     value: 110000
     where:
       doc: PCAP
       page: 4
       quote: El valor estimado y máximo del contrato es a 110.000,00 € (ciento diez mil euros) IVA excluido.
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   max_duration_months:
     value: 36
     where:
       doc: PCAP
       page: 15
       quote: tendrá una duración de treinta y seis meses
+    checked: confirmed
+    confidence: high
+    note: No extensions ("no incluye opciones ni prórrogas", p4).
     model_check: verified
-    checked: null
-notes: ''
+  execution_place:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: 'New field (22 Nov), no draft. A licence and SaaS support contract, no place or presence stated.'
+notes: 'Decision no_go: a licence renewal of one named product (Bitsight, PPT p2: "se requiere una renovación
+  de las siguientes licencias") plus its 8x5 support. The bidder must declare it is authorised to resell
+  it (PCAP p13). The company builds software and data solutions; it is not a Bitsight partner and the
+  margin on resale is not its business. Money and solvency would pass.'

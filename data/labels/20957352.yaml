@@ -2,11 +2,16 @@ entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContrat
 title: Asistencia y apoyo técnico en tareas de administración y gestión informática al personal y concejales
   del Ayuntamiento de San Fulgencio en el ejercicio de sus funciones.
 split: dev
-status: draft
-labelled_by: null
-labelled_on: null
-decision: null
-deciding_clause: null
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PCAP
+  page: 2
+  quote: Deberá, una vez recibida la llamada telefónica del Concejal o empleado del Ayuntamiento de San
+    Fulgencio, personarse en las dependencias municipales en un plazo de media hora.
 fields:
   economic_solvency:
     value:
@@ -24,8 +29,9 @@ fields:
       doc: PCAP
       page: 4
       quote: por importe, al menos, de 35.000 €.
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   technical_solvency:
     value:
       any_of: true
@@ -43,28 +49,30 @@ fields:
       page: 5
       quote: El importe anual acumulado en el año de mayor ejecución deberá ser igual o superior a 16.000
         €.
+    checked: confirmed
+    confidence: high
+    note: '"indistintamente, por alguno de los dos medios": similar services for the public sector >=
+      16,000 in the best year, or a declaration of degrees (IT vocational training or degree for the
+      person responsible).'
     model_check: verified
-    checked: null
   certifications:
-    value: null
-    where: null
+    value: []
+    where: absent
+    checked: corrected
+    confidence: high
+    note: No ISO / ENS / other certification anywhere in PCAP or PPT.
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p7
-    - PCAP p5
-    - PCAP p4
-    - PCAP p3
   classification:
     value: null
-    where: null
+    where:
+      doc: PCAP
+      page: 5
+      quote: razón por la cual en la presente licitación no se exigirá clasificación del contratista
+      waived: true
+    checked: corrected
+    confidence: high
+    note: Explicit waiver right under the technical solvency the model did cite.
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p7
-    - PCAP p5
-    - PCAP p4
-    - PCAP p3
   contract_object:
     value: Servicio de asistencia y apoyo técnico en tareas de administración y gestión informática al
       personal y concejales del Ayuntamiento de San Fulgencio en el ejercicio de sus funciones
@@ -74,40 +82,58 @@ fields:
       quote: contratación del servicio de asistencia y apoyo técnico en tareas de administración y gestión
         informática al personal y concejales del Ayuntamiento de San Fulgencio en el ejercicio de sus
         funciones
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   required_staff:
     value: null
-    where: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: No commitment to assign named profiles (adscripción de medios). The degree for the person
+      responsible appears only as one of the two alternative means of technical solvency (PCAP p5).
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p17
-    - PCAP p3
-    - PCAP p15
-    - PCAP p7
   budget_eur:
     value: 23186.9
     where:
       doc: PCAP
       page: 3
       quote: la cuantía de 23.186,90 €
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   estimated_value_eur:
     value: 46373.8
     where:
       doc: PCAP
       page: 3
       quote: La cuantía del valor estimado del contrato es de 46.373,80 €.
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   max_duration_months:
     value: 24
     where:
       doc: PPT
       page: 2
       quote: no superará en ningún caso las dos anualidades (1 año de principal + 1 año de prórroga)
+    checked: confirmed
+    confidence: high
+    note: Also stated in PCAP p3 (cláusula quinta).
     model_check: verified
-    checked: null
-notes: ''
+  execution_place:
+    value: 'En las dependencias municipales de San Fulgencio: visitas periódicas de 2 a 4 horas (al menos cada tercer día hábil) y presencia en media hora tras una llamada, hasta 24 veces al año.'
+    where:
+      doc: PCAP
+      page: 2
+      quote: 'personarse en las dependencias municipales en un plazo de media hora'
+    checked: corrected
+    confidence: high
+    note: 'New field (22 Nov), no draft. Visits on PCAP p1-2.'
+notes: 'Decision no_go: solvency is easy (any_of in both) and money and region pass, but the service
+  is in-person desktop support in San Fulgencio (Alicante): visits every 1-3 working days of 2-4 hours
+  (PCAP p1-2) and on call to be on site within half an hour (PCAP p2), which a Barcelona firm cannot
+  meet without local staff; offers on paper at the town hall registry only, no electronic submission
+  (PCAP p5). Also outside the core (hardware and user support for councillors, not software or data)
+  and tiny (23k a year). A judgement call, not a rule: a firm with staff in Alicante could bid. Pablo
+  to check.'

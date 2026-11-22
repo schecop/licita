@@ -1,11 +1,16 @@
 entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20934973
 title: Mantenimiento y Soporte para el Gestor Documental “Documentum” y su solución de respaldo y archivado.
 split: heldout
-status: draft
-labelled_by: null
-labelled_on: null
-decision: null
-deciding_clause: null
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PCAP
+  page: 9
+  quote: Todos los proveedores autorizados (partners) ofrecerán exactamente el mismo producto o nivel
+    de soporte técnico definido por el fabricante.
 fields:
   economic_solvency:
     value:
@@ -20,8 +25,10 @@ fields:
       page: 6
       quote: Volumen anual de negocios en el ámbito al que se refiere el contrato, referido al mejor ejercicio
         de los tres últimos, de al menos 259.366,70 €.
+    checked: confirmed
+    confidence: high
+    note: Turnover "en el ámbito al que se refiere el contrato", not total turnover.
     model_check: verified
-    checked: null
   technical_solvency:
     value:
       any_of: false
@@ -36,58 +43,57 @@ fields:
       quote: Haber realizado 2 servicios de igual o similar naturaleza que los que constituyen el objeto
         del contrato en los tres últimos años, cuyo importe anual acumulado en el año de mayor ejecución
         sea igual o superior al 70 por ciento de la anualidad media del contrato (181.556,69 euros)
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   certifications:
-    value: null
-    where: null
+    value: []
+    where: absent
+    checked: corrected
+    confidence: high
+    note: 'None required to take part. Anexo XIII (AI use, p57) says the winner "adoptará buenas prácticas
+      ... tales como ISO/IEC 27001, ISO/IEC 27036, ISO/IEC 42001": practices to follow while executing,
+      which the field excludes; likely what caused the false no-go on 20 Nov. The only certifications
+      required are the consultant''s (in required_staff).'
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p6
-    - PCAP p41
-    - PCAP p11
-    - PCAP p7
   classification:
     value: null
-    where: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: Not mentioned; p8 only exempts bidders registered in ROLECE from proving solvency.
     model_check: not_found
-    checked: null
-    look_at:
-    - PCAP p6
-    - PCAP p41
-    - PCAP p11
-    - PCAP p7
   contract_object:
-    value: Contratación de los servicios profesionales para la administración, optimización y adecuación
-      de la plataforma OpenText Documentum y CYA HotBackup o equivalentes, y los de mantenimiento y soporte
-      correspondientes a todo el software de la plataforma
+    value: Servicios profesionales para la administración, optimización y adecuación de la plataforma
+      OpenText Documentum y CYA HotBackup o equivalentes, y su mantenimiento y soporte
     where:
       doc: PCAP
       page: 3
       quote: Contratación de los servicios profesionales para la administración, optimización y adecuación
         de la plataforma OpenText Documentum y CYA HotBackup o equivalentes
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   required_staff:
     value:
-    - '1 Consultor / administrador: formación y certificación en Technical Fundamentals, Administration
-      Fundamentals y Partner Support; experiencia de al menos 5 años en Administración de Plataforma Documentum
-      o equivalente'
+    - '1 Consultor / administrador: cursos y certificaciones Technical Fundamentals, Administration Fundamentals
+      y Partner Support; al menos 5 años administrando Documentum o equivalente.'
     where:
       doc: PCAP
       page: 7
       quote: Experiencia de al menos 5 años en Administración de Plataforma Documentum o equivalente
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   budget_eur:
     value: 514868.3
     where:
       doc: PCAP
       page: 6
       quote: Base imponible del presupuesto base de licitación 514.868,30 €
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   estimated_value_eur:
     value: 583575.09
     where:
@@ -95,14 +101,31 @@ fields:
       page: 39
       quote: 'El valor estimado del contrato (excluido IVA o impuesto indirecto equivalente): 583.575,09
         EUROS'
+    checked: confirmed
+    confidence: high
     model_check: verified
-    checked: null
   max_duration_months:
     value: 27
     where:
       doc: PCAP
       page: 39
       quote: 1 prórroga, de tres meses de duración
+    checked: confirmed
+    confidence: high
+    note: 24 months (p5) + one 3-month extension (p6, p39).
     model_check: verified
-    checked: null
-notes: ''
+  execution_place:
+    value: 'En remoto, desde el terminal de acceso remoto de Correos; soporte in situ para las incidencias que no se resuelvan en remoto.'
+    where:
+      doc: PCAP
+      page: 63
+      quote: 'El acceso remoto de Correos proveerá de un Terminal de trabajo en remoto'
+    checked: corrected
+    confidence: low
+    note: 'New field (22 Nov), no draft. No clause names the place; inferred from the remote-access annex (p63) and the in-situ support for incidents not solved remotely (p26).'
+notes: 'Decision no_go: 493,127 of the 514,868 budget is the manufacturer''s maintenance and support
+  of the OpenText Documentum and CYA HotBackup licences (Anexo III, p39), sold by authorised partners
+  at catalogue level, so price is the only criterion (p9). Plus a consultant with Documentum certifications
+  incl. "Partner Support" and 5 years (p7), and solvency of 2 similar services >= 181,557 a year and
+  turnover in this field >= 259,367. The company is not an OpenText partner and has no Documentum practice.
+  The PCAP and PPT files are the same PDF (one combined pliego), cited as PCAP.'
