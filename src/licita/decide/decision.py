@@ -176,6 +176,18 @@ def _needs(args: Mapping[str, Any], keys: Sequence[str]) -> tuple[NeedInfo, ...]
     return tuple(seen.values())
 
 
+def _json_object(text: str) -> dict[str, Any]:
+    """The first {...} in a reply that parses as a JSON object; {} otherwise."""
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return {}
+    try:
+        parsed = json.loads(text[start : end + 1])
+    except json.JSONDecodeError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
 async def model_decision(
     llm: LLMClient,
     system: str,
@@ -185,17 +197,31 @@ async def model_decision(
     max_tokens: int = 2048,
     keys: Sequence[str] = (),
     facts_used: tuple[int, ...] = (),
+    mode: Literal["tool", "json"] = "tool",
 ) -> Outcome:
+    """`mode="json"`: the same schema asked as JSON in the text, for models whose tool calls
+    need another API (GPT-6.1 Terra on Chat Completions); the reply is checked the same way."""
+    schema = decision_schema(keys)
+    if mode == "json":
+        request = (
+            f"{request}\n\nResponde solo con un objeto JSON que cumpla este esquema, sin texto "
+            f"alrededor:\n{json.dumps(schema, ensure_ascii=False)}"
+        )
     response = await llm.complete(
         system=system,
         messages=[UserMessage(request)],
-        tools=[ToolSpec(TOOL, "Registra la decisión con su cita.", decision_schema(keys))],
+        tools=[ToolSpec(TOOL, "Registra la decisión con su cita.", schema)]
+        if mode == "tool"
+        else [],
         max_tokens=max_tokens,
     )
     if response.stop == "max_tokens":  # a cut tool call may still hold "go" and nothing else
         return Outcome(None, "review", "model", "the decision was cut at max_tokens")
-    call = next((c for c in response.tool_calls if c.name == TOOL), None)
-    args = call.arguments if call and not call.bad_arguments else {}
+    if mode == "json":
+        args = _json_object(response.text)
+    else:
+        call = next((c for c in response.tool_calls if c.name == TOOL), None)
+        args = call.arguments if call and not call.bad_arguments else {}
     decision = args.get("decision")
     reason = str(args.get("reason", ""))
     confidence = min(max(float(args.get("confidence") or 0), 0.0), 1.0)

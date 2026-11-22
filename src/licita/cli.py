@@ -191,6 +191,7 @@ def _analyse(cfg: AppConfig, entry: str, now: datetime) -> int:
         HashingEmbedder(),
         now,
         extraction_mode=cfg.llm["extraction"].structured_output,
+        decision_mode=cfg.llm["decision"].structured_output,
         calls=calls,
         facts=ks.facts(company),
         catalogue=ks.fact_keys(),

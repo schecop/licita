@@ -74,6 +74,7 @@ class Deps:
     embedder: Embedder
     now: datetime
     extraction_mode: Literal["tool", "json"] = "tool"
+    decision_mode: Literal["tool", "json"] = "tool"
     calls: list[Call] = field(default_factory=list)  # shared with the Metered clients, if any
     extraction_prompt: str = ""
     decision_prompt: str = ""
@@ -228,6 +229,7 @@ def _nodes(d: Deps) -> dict[str, Node]:
             a.decision_max_tokens,
             keys=[k.key for k in d.catalogue],
             facts_used=tuple(f.id for f in d.facts),
+            mode=d.decision_mode,
         )
         missing = s.get("unestablished") or []
         if missing and outcome.decision == "go" and outcome.route == "auto":

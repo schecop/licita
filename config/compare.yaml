@@ -1,0 +1,46 @@
+# Candidates for the model comparison (scripts/compare_models.py), from docs/model-research.md's
+# shortlist. Prices checked 22 Nov 2026 (mostly third-party pages citing the providers):
+# - gpt-6-luna $0.10/$0.50; structured output listed but not confirmed on OpenAI's own page
+# - gpt-6.1-terra $1/$5; tool calls need the Responses API, so on Chat Completions it is asked JSON
+# - gemini-3.8-flash $0.75/$3.75 INTRODUCTORY: doubles on 1 Jan 2027 ($1.50/$7.50)
+extraction:
+  haiku:
+    provider: anthropic
+    model: claude-haiku-5-5
+    usd_per_mtok_in: "0.10"
+    usd_per_mtok_out: "0.50"
+  luna:
+    provider: openai
+    model: gpt-6-luna
+    options: {reasoning_effort: none}   # tools + reasoning need the Responses API
+    usd_per_mtok_in: "0.10"
+    usd_per_mtok_out: "0.50"
+  terra:                       # the cheap ceiling: 1 repeat only
+    provider: openai
+    model: gpt-6.1-terra
+    structured_output: json
+    usd_per_mtok_in: "1"
+    usd_per_mtok_out: "5"
+decision:
+  haiku:
+    provider: anthropic
+    model: claude-haiku-5-5
+    usd_per_mtok_in: "0.10"
+    usd_per_mtok_out: "0.50"
+  luna:
+    provider: openai
+    model: gpt-6-luna
+    options: {reasoning_effort: none}   # tools + reasoning need the Responses API
+    usd_per_mtok_in: "0.10"
+    usd_per_mtok_out: "0.50"
+  terra:
+    provider: openai
+    model: gpt-6.1-terra
+    structured_output: json
+    usd_per_mtok_in: "1"
+    usd_per_mtok_out: "5"
+  flash:
+    provider: gemini
+    model: gemini-3.8-flash
+    usd_per_mtok_in: "0.75"
+    usd_per_mtok_out: "3.75"

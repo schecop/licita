@@ -51,7 +51,10 @@ PLACE_Q = (
 DURATION_Q = (
     "duración del contrato plazo de ejecución años meses prórroga prórrogas duración máxima"
 )
-CERT_Q = "certificación certificado en vigor ISO UNE-EN ISO esquema nacional de seguridad ENS categoría media alta partner fabricante"
+CERT_Q = (
+    "certificación certificado en vigor ISO UNE-EN ISO esquema nacional de seguridad ENS "
+    "categoría media alta partner fabricante"
+)
 STAFF_Q = "medios personales adscripción perfiles equipo mínimo experiencia mínima titulación"
 
 VARIANTS: dict[str, Variant] = {
