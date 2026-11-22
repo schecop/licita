@@ -183,3 +183,29 @@ def test_a_sub_heading_replaces_its_siblings_and_keeps_its_parent() -> None:
         "4. SOLVENCIA > 4.2. TÉCNICA",
         "5. CRITERIOS",
     ]
+
+
+def test_extra_field_queries_add_chunks_without_duplicates() -> None:
+    from licita.extract.fields import Field, FieldGroup
+    from licita.graph import group_hits
+
+    texts = [
+        "El presupuesto base de licitación asciende a 100.000 euros.",
+        "El objeto del contrato es el desarrollo de una aplicación.",
+        "Los trabajos se realizarán en las instalaciones del adjudicatario.",
+        "Criterios de adjudicación: precio, 60 puntos.",
+    ]
+    chunks = [Chunk(f"PCAP:p{i}:0", "PCAP", i, t) for i, t in enumerate(texts, 1)]
+    index = asyncio.run(HybridIndex.build(chunks, HashingEmbedder()))
+    group = FieldGroup(
+        "g",
+        "presupuesto base de licitación",
+        (Field("x", {}, ""),),
+        (
+            ("objeto del contrato", 1),
+            ("presupuesto base de licitación", 1),
+            ("instalaciones del adjudicatario", 1),
+        ),
+    )
+    ids = [h.chunk.id for h in asyncio.run(group_hits(index, group, 1))]
+    assert ids == ["PCAP:p1:0", "PCAP:p2:0", "PCAP:p3:0"]  # the repeated query added nothing

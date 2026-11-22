@@ -190,3 +190,19 @@ def test_onboarding_never_overwrites_what_was_learned_later(ks: KnowledgeStore) 
     assert ks.fact(CO, "tech.stack") == learned
     [partial] = seed_facts(ks, CO, {"services.lines": {"offered": ["datos"]}}, "onboarding")
     assert partial.status == "incomplete"  # not_offered unknown: a question later will ask it
+
+
+def test_a_key_asked_again_starts_from_the_current_fact(ks: KnowledgeStore) -> None:
+    ks.add_fact(
+        CO,
+        "services.lines",
+        {"offered": ["datos"], "not_offered": ["reventa de licencias"]},
+        source="question",
+    )
+    qid = open_question(ks, CO, "services.lines", "20935452")
+    llm = ScriptedLLM([call("record_fact", extra={"soporte_saas_terceros": "no"})])
+    out = _answer(ks, llm, qid, "No damos soporte de plataformas SaaS de terceros.")
+    assert isinstance(out, Saved)  # complete at once: nothing to repeat
+    assert out.fact.value["offered"] == ["datos"]
+    assert out.fact.value["extra"] == {"soporte_saas_terceros": "no"}
+    assert '"reventa de licencias"' in llm.requests[0].messages[0].content  # type: ignore[union-attr]

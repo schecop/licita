@@ -22,7 +22,7 @@ import asyncio
 import itertools
 import json
 from collections.abc import AsyncIterator, Callable, Coroutine
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, TypedDict
@@ -37,7 +37,7 @@ from licita.documents.pdf import read_pdf
 from licita.documents.source import local_documents, tender_folder
 from licita.extract.citations import Citation, FieldResult, check_field
 from licita.extract.extractor import extract_group
-from licita.extract.fields import GROUPS
+from licita.extract.fields import GROUPS, FieldGroup
 from licita.knowledge import Fact, FactKey
 from licita.llm.base import LLMClient
 from licita.llm.metered import Call
@@ -61,6 +61,7 @@ class TenderState(TypedDict, total=False):
     hits: dict[str, list[Hit]]  # field group -> retrieved chunks
     fields: dict[str, FieldResult]
     requirements: list[Requirement]
+    unestablished: list[str]  # solvency fields extraction could not cite: no auto go over them
     outcome: Outcome
 
 
@@ -96,6 +97,18 @@ class Event:
 
 
 Node = Callable[[TenderState], Coroutine[Any, Any, dict[str, Any]]]
+
+
+async def group_hits(index: HybridIndex, group: FieldGroup, k: int) -> list[Hit]:
+    """The group's query at k, then each extra query's hits not already there, in that order."""
+    hits = await index.search(group.query, k)
+    seen = {h.chunk.id for h in hits}
+    for query, extra_k in group.extra:
+        for h in await index.search(query, extra_k):
+            if h.chunk.id not in seen:
+                seen.add(h.chunk.id)
+                hits.append(h)
+    return hits
 
 
 def _nodes(d: Deps) -> dict[str, Node]:
@@ -136,7 +149,7 @@ def _nodes(d: Deps) -> dict[str, Node]:
             out["outcome"] = Outcome(None, "review", "none", f"no text in {pages} pages (scanned?)")
             return out
         index = await HybridIndex.build(chunks, d.embedder)
-        out["hits"] = {g.name: await index.search(g.query, a.top_k) for g in GROUPS}
+        out["hits"] = {g.name: await group_hits(index, g, a.top_k) for g in GROUPS}
         return out
 
     async def extract(s: TenderState) -> dict[str, Any]:
@@ -174,9 +187,16 @@ def _nodes(d: Deps) -> dict[str, Node]:
             out["outcome"] = Outcome(
                 "no_go", "auto", "requirements", reason, 1.0, failed[0].citation
             )
-        elif missing:  # nothing to compare: no model may auto-accept over it
+        elif any(not m.endswith("(not_found)") for m in missing):
+            # extraction failed (cut, invented or uncited quote): nothing reliable to decide on
             reason = "solvency not established from the pliegos: " + ", ".join(missing)
             out["outcome"] = Outcome(None, "review", "requirements", reason)
+        elif missing:
+            # Only "not found": some procedures ask no solvency at all (art. 159.6 LCSP), and a
+            # no-go on the object or the place does not depend on it. The model decides, warned;
+            # a go over unestablished solvency is never auto-accepted (decide below). Before
+            # 22 Nov this too ended in review with no decision, losing a correct go (Calp).
+            out["unestablished"] = missing
         return out
 
     async def decide(s: TenderState) -> dict[str, Any]:
@@ -191,6 +211,14 @@ def _nodes(d: Deps) -> dict[str, Node]:
             d.facts,
             d.catalogue,
         )
+        if s.get("unestablished"):
+            request += (
+                "\n\nAviso: la solvencia no se pudo establecer a partir de los pliegos ("
+                + ", ".join(s["unestablished"])
+                + "). Puede que el procedimiento no la exija (abierto simplificado abreviado) o "
+                "que no se haya encontrado; no supongas que la empresa la cumple ni que la "
+                "incumple."
+            )
         outcome = await model_decision(
             d.decision,
             d.decision_prompt,
@@ -201,6 +229,13 @@ def _nodes(d: Deps) -> dict[str, Node]:
             keys=[k.key for k in d.catalogue],
             facts_used=tuple(f.id for f in d.facts),
         )
+        missing = s.get("unestablished") or []
+        if missing and outcome.decision == "go" and outcome.route == "auto":
+            outcome = replace(
+                outcome,
+                route="review",
+                reason=f"{outcome.reason} [solvency not established: {', '.join(missing)}]",
+            )
         return {"outcome": outcome}
 
     return {

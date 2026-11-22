@@ -60,6 +60,9 @@ class FieldGroup:
     name: str
     query: str
     fields: tuple[Field, ...]
+    # extra (query, k) searches for fields one group query misses; their chunks are added to the
+    # group's (FIELD_QUERIES below, measured with scripts/retrieval_eval.py)
+    extra: tuple[tuple[str, int], ...] = ()
 
 
 GROUPS: tuple[FieldGroup, ...] = (
@@ -87,6 +90,13 @@ GROUPS: tuple[FieldGroup, ...] = (
                 NUMBER_OR_NULL,
                 "Duración máxima en meses incluidas todas las prórrogas posibles (24 meses con "
                 "una prórroga de 12 son 36). Igual a la inicial si no hay prórrogas.",
+            ),
+        ),
+        (
+            (
+                "duración del contrato plazo de ejecución años meses prórroga prórrogas "
+                "duración máxima",
+                4,
             ),
         ),
     ),
@@ -199,6 +209,27 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "cliente (ciudad), del adjudicatario o en remoto; con qué frecuencia o dedicación "
                 "presencial (jornada completa, horas al mes, visitas periódicas) y el plazo máximo "
                 "para presentarse en el sitio si lo hay. Una frase con las palabras del pliego.",
+            ),
+        ),
+        # one group query found the object's clause for 1 of 10 dev tenders and the place for 3 of
+        # 7; a query per field: object 8/10, place 5/7, staff 4/6 on dev (heldout: object 8/10,
+        # place 7/8), all fields 62% -> 83% dev, 62% -> 82% heldout (22 Nov)
+        (
+            (
+                "objeto del contrato tiene por objeto el objeto es la contratación de definición "
+                "del objeto",
+                4,
+            ),
+            (
+                "lugar de ejecución lugar de prestación se prestará se realizarán en las "
+                "dependencias instalaciones sede del adjudicatario presencial remoto telemática "
+                "desplazamiento",
+                4,
+            ),
+            (
+                "medios personales adscripción perfiles equipo mínimo experiencia mínima "
+                "titulación",
+                4,
             ),
         ),
     ),

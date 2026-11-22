@@ -245,7 +245,10 @@ async def answer(
     fk = ks.key(q.key)
     assert fk is not None
     previous = ks.turns(question_id)
-    known: dict[str, Any] = {}
+    # a key asked again (a decision needed more detail) starts from the current fact: the
+    # answer adds to it or corrects it, the company does not repeat what it already said
+    current = ks.fact(q.company_id, q.key)
+    known: dict[str, Any] = dict(current.value) if current else {}
     for t in previous:  # what earlier answers already established
         if t.role == "company" and t.extracted:
             known = {**known, **t.extracted}

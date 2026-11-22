@@ -233,15 +233,28 @@ def test_an_invented_field_quote_is_caught_and_the_tender_goes_to_review(
 
 
 @pytest.mark.usefixtures("with_pliego")
-def test_solvency_not_found_goes_to_review_without_the_decision_model(
+def test_unestablished_solvency_reaches_the_model_but_a_go_is_never_auto(
     cfg: AppConfig, policia: Tender
 ) -> None:
-    missed = GOOD | {"technical_solvency": (None, None)}  # retrieval or the model missed it
-    a = _run(_deps(cfg, ScriptedLLM([extractor(missed)] * N), ScriptedLLM([])), policia)
+    # 22 Nov: an abbreviated procedure asks no solvency (Calp); ending in review with no
+    # decision lost a correct go. The model decides, warned; a go over it goes to review.
+    missed = GOOD | {"technical_solvency": (None, None)}  # not in the pliego, or missed
+    dec = ScriptedLLM([decider("go", 0.99, "No se exige clasificación empresarial.")])
+    a = _run(_deps(cfg, ScriptedLLM([extractor(missed)] * N), dec), policia)
     o = a.outcome
-    assert (o.decision, o.route, o.decided_by) == (None, "review", "requirements")
-    assert o.reason.endswith("technical_solvency (not_found)")
-    assert a.events[-1].node == "requirements"
+    assert (o.decision, o.route, o.decided_by) == ("go", "review", "model")
+    assert o.reason.endswith("[solvency not established: technical_solvency (not_found)]")
+    assert "la solvencia no se pudo establecer" in dec.requests[0].messages[0].content  # type: ignore[union-attr]
+
+
+@pytest.mark.usefixtures("with_pliego")
+def test_a_no_go_over_unestablished_solvency_can_still_be_auto(
+    cfg: AppConfig, policia: Tender
+) -> None:
+    missed = GOOD | {"technical_solvency": (None, None)}
+    dec = ScriptedLLM([decider("no_go", 0.99, "No se exige clasificación empresarial.")])
+    o = _run(_deps(cfg, ScriptedLLM([extractor(missed)] * N), dec), policia).outcome
+    assert (o.decision, o.route) == ("no_go", "auto")
 
 
 @pytest.mark.usefixtures("with_pliego")
