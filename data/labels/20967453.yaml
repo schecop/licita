@@ -1,0 +1,131 @@
+entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20967453
+title: Servicio de mantenimiento de licencias de Security Verify Governance y Security Verify Access del
+  fabricante IBM para IBERMUTUA
+split: heldout
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PCAP
+  page: 14
+  quote: Se requiere certificado de partner de IBM
+fields:
+  economic_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: turnover
+        amount_eur: 150000
+        multiple: null
+        base: null
+    where:
+      doc: PCAP
+      page: 13
+      quote: deberá alcanzar, como mínimo, la cifra de 150.000,00€
+    checked: corrected
+    confidence: high
+    note: Turnover 'en el ámbito al que se refiere este contrato' (IBM licence maintenance), not total
+      turnover.
+    model_check: verified
+  technical_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: similar_services
+        amount_eur: 75000
+        multiple: null
+        base: null
+    where:
+      doc: PCAP
+      page: 13
+      quote: en haber ejecutado satisfactoriamente contratos por al menos el importe de 75.000,00€
+    checked: corrected
+    confidence: high
+    model_check: verified
+  certifications:
+    value:
+    - Certificado de partner de IBM
+    where:
+      doc: PCAP
+      page: 14
+      quote: Se requiere certificado de partner de IBM
+    checked: corrected
+    confidence: low
+    note: Stated as the 'habilitación empresarial' (18.4), valid at the deadline; PPT p1 repeats it for
+      the whole contract. Listed here as a certification the bidder must hold to take part; it could also
+      be read as a technical solvency 'other' (as Renfe's resale authorisation).
+    model_check: not_found
+  classification:
+    value: null
+    where:
+      doc: PCAP
+      page: 13
+      quote: En los contratos de servicios se podrá sustituir la solvencia exigida
+      waived: true
+    checked: corrected
+    confidence: high
+    note: Optional route (Grupo V, subgrupo 05, categoría 1).
+    model_check: not_found
+  contract_object:
+    value: Servicio de mantenimiento de licencias de Security Verify Governance y Security Verify Access
+      del fabricante IBM
+    where:
+      doc: PCAP
+      page: 4
+      quote: Servicio de mantenimiento de licencias de Security Verify Governance
+    checked: corrected
+    confidence: high
+    model_check: not_found
+  required_staff:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: 'Names and qualifications of the people responsible must be given (18.5), but no profiles are
+      required and ''Adscripción obligatoria de medios: No'' (18.6).'
+    model_check: not_found
+  execution_place:
+    value: Ámbito nacional; no se exige presencia (renovación de suscripciones y soporte del fabricante).
+    where:
+      doc: PCAP
+      page: 4
+      quote: Lugar de ejecución Ámbito Nacional
+    checked: corrected
+    confidence: high
+    note: New field (22 Nov).
+    model_check: verified
+  budget_eur:
+    value: 105000
+    where:
+      doc: PCAP
+      page: 5
+      quote: TOTAL 105.000,00 € 127.050,00 €
+    checked: corrected
+    confidence: high
+    model_check: verified
+  estimated_value_eur:
+    value: 105000
+    where:
+      doc: PCAP
+      page: 5
+      quote: El valor estimado del contrato es de 105.000,00 euros (sin IVA).
+    checked: confirmed
+    confidence: high
+    model_check: verified
+  max_duration_months:
+    value: 12
+    where:
+      doc: PCAP
+      page: 6
+      quote: 'Plazo de ejecución total o fecha límite (cláusula 8 de condiciones generales): doce (12)
+        meses.'
+    checked: corrected
+    confidence: high
+    note: No extension (6.3).
+    model_check: not_found
+notes: 'Decision no_go: a one-year renewal of IBM Security Verify subscriptions and support (part numbers
+  listed in the PPT), price the only real lever. The bidder must hold an IBM partner certificate (18.4)
+  and turnover in this field >= 150k. The company does not resell licences and is no IBM partner. Same
+  pattern as Renfe/Bitsight and Correos/Documentum.'

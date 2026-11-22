@@ -1,0 +1,147 @@
+entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20957685
+title: Suministro y servicio integral de ciberseguridad
+split: heldout
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PCAP
+  page: 7
+  quote: ostentar la certificación del Esquema Nacional de Seguridad en su categoría ALTA
+fields:
+  economic_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: insurance
+        amount_eur: 500000
+        multiple: null
+        base: null
+      - kind: turnover
+        amount_eur: null
+        multiple: 1
+        base: estimated_value
+    where:
+      doc: PCAP
+      page: 7
+      quote: valor mínimo de 500.000 € de responsabilidad
+    checked: confirmed
+    confidence: high
+    note: 'Cumulative (''de forma acumulativa''): RC insurance >= 500,000 and turnover >= the valor estimado
+      (205,046). The company passes both.'
+    model_check: verified
+  technical_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: other
+        amount_eur: null
+        multiple: null
+        base: null
+      - kind: other
+        amount_eur: null
+        multiple: null
+        base: null
+      - kind: works_list
+        amount_eur: null
+        multiple: null
+        base: null
+    where:
+      doc: PCAP
+      page: 7
+      quote: Poseer el máximo nivel de Partner del fabricante de la solución XDR que se propone.
+    checked: corrected
+    confidence: high
+    note: 'Cumulative, PCAP p7-8: (1) ENS ALTA, in certifications; (2) the solution qualified in CCN-STIC-105
+      for EPP and EDR (other); (3) the highest partner level of the XDR vendor (other); (4) 3 years of
+      EDR implementation projects (works_list).'
+    model_check: verified
+  certifications:
+    value:
+    - ENS categoría ALTA
+    where:
+      doc: PCAP
+      page: 7
+      quote: ostentar la certificación del Esquema Nacional de Seguridad en su categoría ALTA
+    checked: corrected
+    confidence: high
+    note: 'Code no-go on this was right: the company is ENS medio.'
+    model_check: verified
+  classification:
+    value: null
+    where:
+      doc: PCAP
+      page: 8
+      quote: El presente contrato está exento de clasificación del contratista
+      waived: true
+    checked: confirmed
+    confidence: high
+    model_check: explicit_none
+  contract_object:
+    value: Contrato mixto de suministro de licencias y servicio de implantación, mantenimiento y soporte
+      de una solución de ciberseguridad (visibilidad, control, respuesta y segmentación de los activos
+      de la red municipal)
+    where:
+      doc: PCAP
+      page: 1
+      quote: El objeto del contrato es la prestación del contrato mixto de suministro de licencias, y
+    checked: corrected
+    confidence: high
+    model_check: verified
+  required_staff:
+    value:
+    - 'Jefe/a de Proyecto de Ciberseguridad (1): Ingeniería Informática; máster oficial en seguridad informática
+      o ciberseguridad; certificación del fabricante de la solución; 3 años dirigiendo proyectos de plataformas
+      de ciberseguridad.'
+    - 'Técnico/a Especialista en Ciberseguridad (1): ingeniería TIC; certificación del fabricante de la
+      solución en vigor.'
+    where:
+      doc: PCAP
+      page: 17
+      quote: Perfil profesional 1 – Jefe/a de Proyecto de Ciberseguridad
+    checked: corrected
+    confidence: high
+    note: Plus collective cybersecurity certifications of the team (PCAP p17-18).
+    model_check: verified
+  execution_place:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: New field (22 Nov). Not stated in the PCAP; the PPT is about the product.
+    model_check: not_found
+  budget_eur:
+    value: 135030
+    where:
+      doc: PCAP
+      page: 5
+      quote: TOTAL 135.030,00 €
+    checked: confirmed
+    confidence: high
+    model_check: verified
+  estimated_value_eur:
+    value: 205046
+    where:
+      doc: PCAP
+      page: 5
+      quote: El valor estimado del contrato es de 205.046 €, IVA excluido
+    checked: confirmed
+    confidence: high
+    model_check: verified
+  max_duration_months:
+    value: 48
+    where:
+      doc: PCAP
+      page: 2
+      quote: El contrato podrá prorrogarse por 1 AÑO más
+    checked: confirmed
+    confidence: high
+    note: 3 years + 1.
+    model_check: verified
+notes: 'Decision no_go, a plain fail of hard requirements: ENS certified at ALTA (the company is medio),
+  the highest partner level of the XDR vendor, 3 years of EDR projects, and staff certified by the vendor
+  (PCAP p7-8, p17). The object is mostly licence supply (the main object by value: 103k of 135k are licences
+  + MDR) of a security product, which the company does not resell. The automatic no-go by code (ENS alta)
+  was right.'

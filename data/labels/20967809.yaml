@@ -1,0 +1,106 @@
+entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20967809
+title: Módulos de traducción automática compatibles con Drupal para la web municipal de Calp (Alicante)
+split: dev
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: go
+deciding_clause:
+  doc: PCAP
+  page: 2
+  quote: El presente contrato tiene por objeto el suministro, instalación, configuración y mantenimiento
+    de un sistema de traducción automática basado en Inteligencia Artificial
+fields:
+  economic_solvency:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: 'Abierto simplificado abreviado (art. 159.6 LCSP, PCAP p3): the pliego asks no solvency; it
+      only requires registration in ROLECE or a regional registry (6.2, p11), which the company profile
+      does not state.'
+    model_check: not_found
+  technical_solvency:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: 'Abierto simplificado abreviado (art. 159.6 LCSP, PCAP p3): the pliego asks no solvency; it
+      only requires registration in ROLECE or a regional registry (6.2, p11), which the company profile
+      does not state.'
+    model_check: not_found
+  certifications:
+    value: []
+    where: absent
+    checked: corrected
+    confidence: high
+    note: 'The middleware and the AI engines must be hosted in ENS-compliant datacentres (PPT p4): a condition
+      on the solution, not a certification to bid.'
+    model_check: not_found
+  classification:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    model_check: not_found
+  contract_object:
+    value: Suministro, instalación, configuración y mantenimiento de un sistema de traducción automática
+      con IA sobre el Drupal de la web municipal de Calp
+    where:
+      doc: PCAP
+      page: 2
+      quote: El presente contrato tiene por objeto el suministro, instalación, configuración y mantenimiento
+        de un sistema de traducción automática basado en Inteligencia Artificial
+    checked: corrected
+    confidence: high
+    note: The model found nothing.
+    model_check: not_found
+  required_staff:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    model_check: not_found
+  execution_place:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: New field (22 Nov). Not stated; the design (external API gateway, remote support) implies remote
+      work.
+    model_check: not_found
+  budget_eur:
+    value: 25785.12
+    where:
+      doc: PCAP
+      page: 2
+      quote: Presupuesto del contrato 25.785,12 €
+    checked: confirmed
+    confidence: high
+    model_check: verified
+  estimated_value_eur:
+    value: 34380.16
+    where:
+      doc: PCAP
+      page: 3
+      quote: Valor estimado contrato 34.380,16 €
+    checked: confirmed
+    confidence: high
+    model_check: verified
+  max_duration_months:
+    value: 48
+    where:
+      doc: PCAP
+      page: 2
+      quote: Posibilidad de prórroga Sí.
+    checked: corrected
+    confidence: high
+    note: 3 years + 1. The model found nothing.
+    model_check: not_found
+notes: 'Decision go, a small one. Custom software with AI: an asynchronous connector for Drupal 7 (later
+  TMGMT on a newer Drupal), a REST API gateway in an ENS-compliant cloud and LLM translation into five
+  languages, plus support and 20 hours a year of improvements (PPT p3-6). Remote, no solvency asked, 25.8k
+  over 3 years with the AI token costs included at a fixed price. Open points for a consultant, not blockers:
+  the Drupal/PHP connector (the stack the company gave does not name PHP or Drupal, but the core is API
+  and LLM work it does), registration in ROLECE, and the token-cost risk on a fixed price.'

@@ -1,0 +1,143 @@
+entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20958050
+title: Servicio gestionado de ciberseguridad y CISOaaS y SOC 24x7 para Radiotelevisión del Principado
+  de Asturias
+split: dev
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PCAP
+  page: 8
+  quote: Certificación de que el Centro de Operaciones de Ciberseguridad (SOC) del licitador está integrado
+    en la Red Nacional de SOC
+fields:
+  economic_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: turnover
+        amount_eur: 219036.11
+        multiple: null
+        base: null
+    where:
+      doc: PCAP
+      page: 7
+      quote: que deberá ser al menos 219.036,11 €
+    checked: corrected
+    confidence: high
+    model_check: missing
+  technical_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: similar_services
+        amount_eur: 60843.37
+        multiple: 0.5
+        base: budget
+    where:
+      doc: PCAP
+      page: 8
+      quote: con un importe mínimo, cada uno de los trabajos, igual a la mitad del precio base de licitación
+    checked: corrected
+    confidence: high
+    note: Three similar services in 3 years, each >= half the budget (60,843.37). The certifications in
+      F.2 go in certifications.
+    model_check: missing
+  certifications:
+    value:
+    - ENS categoría MEDIA
+    - SOC integrado en la Red Nacional de SOC (CCN-CERT), nivel Plata
+    where:
+      doc: PCAP
+      page: 8
+      quote: Certificación de conformidad con el Esquema Nacional de Seguridad, como mínimo en categoría
+        media.
+    checked: corrected
+    confidence: high
+    note: Also required when solvency is proved by classification (F.3, p9).
+    model_check: missing
+  classification:
+    value: null
+    where:
+      doc: PCAP
+      page: 9
+      quote: Se podrá sustituir la solvencia exigida en los párrafos anteriores, F.1 y F.2, por la clasificación
+      waived: true
+    checked: corrected
+    confidence: high
+    note: Optional route (Grupo V, subgrupo 5, categoría 1), not required.
+    model_check: missing
+  contract_object:
+    value: Servicio gestionado de ciberseguridad, CISOaaS y SOC 24x7 para RTPA
+    where:
+      doc: PCAP
+      page: 5
+      quote: El contrato tiene por objeto la prestación de un servicio gestionado de ciberseguridad, CISOaaS
+        y SOC
+    checked: corrected
+    confidence: high
+    model_check: missing
+  required_staff:
+    value:
+    - Responsable de seguridad / CISO del servicio.
+    - Consultor de seguridad de la información.
+    - Ingeniero de ciberseguridad / responsable técnico SOC.
+    - Analistas de seguridad SOC.
+    - Especialista en concienciación en seguridad / gestión del riesgo humano.
+    - Asesor jurídico especializado en seguridad de la información.
+    - Administrador de seguridad del tenant Microsoft 365.
+    where:
+      doc: PCAP
+      page: 9
+      quote: El equipo adscrito deberá estar formado, como mínimo, por los siguientes perfiles
+    checked: corrected
+    confidence: high
+    note: 'Requirements of each profile in PPT section 11 (not detailed here: the profiles alone settle
+      the call).'
+    model_check: missing
+  execution_place:
+    value: En remoto con carácter general; reuniones, sesiones o intervenciones presenciales en las instalaciones
+      de RTPA (Asturias) cuando se requieran.
+    where:
+      doc: PPT
+      page: 8
+      quote: El servicio se prestará de forma remota con carácter general
+    checked: corrected
+    confidence: high
+    note: New field (22 Nov).
+    model_check: missing
+  budget_eur:
+    value: 121686.73
+    where:
+      doc: PCAP
+      page: 5
+      quote: El presupuesto base de licitación del contrato es de 121.686,73 € + IVA
+    checked: corrected
+    confidence: high
+    model_check: missing
+  estimated_value_eur:
+    value: 730120.38
+    where:
+      doc: PCAP
+      page: 6
+      quote: El valor estimado del contrato es de 730.120,38 € (IVA excluido)
+    checked: corrected
+    confidence: high
+    model_check: missing
+  max_duration_months:
+    value: 60
+    where:
+      doc: PCAP
+      page: 7
+      quote: Prorrogable por 4 anualidades adicionales
+    checked: corrected
+    confidence: high
+    note: 1 year + 4 yearly extensions.
+    model_check: missing
+notes: 'Decision no_go on three grounds, any one enough: the buyer is in Asturias, outside the profile''s
+  regions (the feed rule that stopped it, correctly); the bidder''s SOC must be in the CCN-CERT National
+  SOC Network at Plata level (PCAP p8), and the company runs no SOC and does not do offensive security
+  or SOC work; and the valor estimado (730k) is above the profile''s 600k ceiling. The analysis made no
+  model call (rules), so the draft was empty.'

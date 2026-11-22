@@ -4,7 +4,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 
 **Classes:** ingestion · PDF parsing · retrieval · extraction · rules · model · labels · front
 
-**Summary by class:** ingestion 3 · rules 3 · PDF parsing 2 · extraction 4 · model 4 · labels 1
+**Summary by class:** ingestion 4 · rules 6 · PDF parsing 3 · extraction 5 · model 4 · labels 1
 
 <!-- Template:
 ## YYYY-MM-DD · <short title>
@@ -14,6 +14,41 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Fix:**
 - **Regression test / eval case:**
 -->
+
+## 2026-11-22 · A false no-go by code on a box nobody ticked
+- **Symptom:** MAZ (20823692) got an automatic no-go: "insurance €609,565 (1 x estimated_value): company €600,000 [fail]". The pliego's Anexo IV lists three economic solvency means with boxes; only a) turnover is ticked (rendered p27). The decision (no-go) happens to be right, for other reasons (a health-degree consultant, healthcare track record).
+- **Found by:** labelling the 11 new tenders; rendering the page.
+- **Root cause (PDF parsing → rules):** the same lost ticks as Zona Franca, now with a consequence: extraction read all three listed means as cumulative requirements and code failed the company on one that is not asked. The costliest error class (a false no-go by code), masked here by a correct final decision.
+- **Fix:** pending. Options in the Zona Franca entry (detect ticked shapes; or render the cuadro pages for a vision model). Until then: when a solvency clause offers boxed alternatives, the extraction should not report unticked ones (prompt), and code no-gos on insurance or net worth could go to review instead of auto.
+- **Regression test / eval case:** 20823692, field `economic_solvency` (gold: turnover only); the label's notes say code no-gos on it must not count as precise.
+
+## 2026-11-22 · "Solvency not established" blocks tenders that ask no solvency
+- **Symptom:** Calp (20967809), a correct go, went to review by code: "solvency not established: economic_solvency (not_found)". Six of the 20 tenders end at this check without reaching the decision model.
+- **Found by:** labelling; the eval's "by requirements" rows.
+- **Root cause (rules):** in an "abierto simplificado abreviado" (art. 159.6 LCSP) the pliego asks no solvency and says nothing about it; "not found" is the right reading, but the rule treats it as unreadable. In the other five the solvency exists and extraction missed or misquoted it (bad_quote, unknown_chunk): an extraction problem, for the coach.
+- **Fix:** pending: let the procedure type (159.6, or an explicit waiver) make "not found" mean "none required"; keep review only when the pliego states solvency and extraction could not cite it.
+- **Regression test / eval case:** 20967809 (gold go, solvency absent).
+
+## 2026-11-22 · The budget rule reads the budget, not the valor estimado
+- **Symptom:** Ineco (20957105, VE 1,226,050 with 24 months of extensions) and RTPA (20958050, VE 730,120) passed the profile's 600k ceiling because their budgets are 110k and 122k.
+- **Found by:** labelling.
+- **Root cause (rules):** the profile's `budget_eur` range was written as "contract value the company can take on", but the rule compares it with the budget. Which one a company means is a profile question.
+- **Fix:** pending (Pablo): compare the VE, or make the profile state which. Not urgent: both were no-go for other reasons.
+- **Regression test / eval case:** 20957105, 20958050.
+
+## 2026-11-22 · The PCAP downloaded was a blank template; the real data is a separate annex
+- **Symptom:** Sanidad (20934632): solvency, budget and duration "not found". The PCAP is the Generalitat's "pliego tipo" whose Anexo I reads "Cifra: … €"; the filled Anexo I is another document on the PLACSP page.
+- **Found by:** labelling (the template text).
+- **Root cause (ingestion):** the feed's `legal` link points at the template; the filled annex is an `additional` document, which nobody downloaded.
+- **Fix:** downloaded ANEXO_I.pdf for this tender (22 Nov). For the pipeline: download `additional` documents too when the PCAP looks like a template (unfilled placeholders), or always, deduplicated.
+- **Regression test / eval case:** 20934632 (labels cite ANEXO_I).
+
+## 2026-11-22 · esPublico's side stamp breaks sentences in the extracted text
+- **Symptom:** four labelled quotes from two esPublico pliegos (Alicante, Calp) were found in no chunk: "...que se deba gestiona acudir in situ espublico", "...por otros 2 4 años más... página| gestiona".
+- **Found by:** `licita eval` (unlocatable quotes), then matching word by word against the chunks.
+- **Root cause (PDF parsing):** the vertical signature stamp on every page is extracted as words interleaved with the body lines; the repeated-line filter does not catch fragments inside a line. Table values also land in the next chunk.
+- **Fix:** the four quotes shortened to the intact part. For the pipeline: drop the stamp's words by position (the stamp is a rotated text block at the page margin).
+- **Regression test / eval case:** 20935313, 20967809 (labels).
 
 ## 2026-11-22 · A cut reading of a company answer was charged to the company
 - **Symptom:** answering the track-record question with six projects, Licita asked back for "los proyectos de los últimos tres años" as if nothing had been said.

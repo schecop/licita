@@ -1,0 +1,124 @@
+entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20906490
+title: Servicio de recogida, grabación y depuración de la información de la Encuesta Anual Laboral 2026
+split: dev
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PCAP
+  page: 12
+  quote: Una relación de los principales trabajos realizados, de igual o similar naturaleza al objeto
+    del contrato
+fields:
+  economic_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: turnover
+        amount_eur: 214800
+        multiple: null
+        base: null
+    where:
+      doc: PCAP
+      page: 11
+      quote: los tres últimos disponibles importe igual o superior a 214.800,00 €
+    checked: corrected
+    confidence: high
+    note: The draft's quote did not match the page (bad_quote).
+    model_check: bad_quote
+  technical_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: similar_services
+        amount_eur: 150360
+        multiple: null
+        base: null
+    where:
+      doc: PCAP
+      page: 12
+      quote: cuyo importe sea igual o superior a 150.360,00 €
+    checked: confirmed
+    confidence: high
+    note: Similar work = survey data collection, recording and cleaning (2.1.2).
+    model_check: verified
+  certifications:
+    value: []
+    where: absent
+    checked: corrected
+    confidence: high
+    model_check: not_found
+  classification:
+    value: null
+    where:
+      doc: PCAP
+      page: 12
+      quote: En aquello casos en que los licitadores presenten clasificación en sustitución de la solvencia
+      waived: true
+    checked: corrected
+    confidence: high
+    note: 'Optional route (Grupo L, subgrupo 03, categoría 2: market research), not required.'
+    model_check: verified
+  contract_object:
+    value: Recogida, grabación y depuración de la información de la Encuesta Anual Laboral 2026 (10.000
+      cuestionarios a empresas)
+    where:
+      doc: PCAP
+      page: 5
+      quote: incluyen la recogida de la información a través de diferentes medios (Internet, correo postal,
+        etc.), su grabación
+    checked: corrected
+    confidence: high
+    note: The model found nothing.
+    model_check: not_found
+  required_staff:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: No profiles required; only the generic coordinator of the personnel rules (p39), excluded by
+      convention.
+    model_check: verified
+  execution_place:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: New field (22 Nov). Not stated.
+    model_check: not_found
+  budget_eur:
+    value: 214800
+    where:
+      doc: PCAP
+      page: 6
+      quote: 214.800,00 €
+    checked: corrected
+    confidence: high
+    model_check: verified
+  estimated_value_eur:
+    value: 214800
+    where:
+      doc: PCAP
+      page: 8
+      quote: 1.Presupuesto Base de licitación sin IVA 214.800,00 €
+    checked: confirmed
+    confidence: high
+    model_check: verified
+  max_duration_months:
+    value: 12
+    where:
+      doc: PCAP
+      page: 34
+      quote: La entrega de la información completa se ha de realizar antes del 30 de noviembre de 2027
+    checked: corrected
+    confidence: low
+    note: 'No duration in months: from formalisation (tramitación anticipada for 2027) to delivery by
+      30 Nov 2027, about 12; no extension (2.4.4).'
+    model_check: explicit_none
+notes: 'Decision no_go: survey field work for the Ministry of Labour''s annual labour survey, 10,000 questionnaires
+  to businesses collected by web and post, recorded and cleaned, with repeated contacts with respondents
+  (PCAP p5), priced per questionnaire. Market research and data entry (CPA 73.20.11, classification L-03),
+  not data engineering; the technical solvency asks for a similar job >= 150,360, which the company''s
+  projects are not. Money and turnover would pass.'

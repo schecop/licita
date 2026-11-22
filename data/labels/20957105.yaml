@@ -1,0 +1,144 @@
+entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20957105
+title: Servicio de evaluación y mejora de los procesos TI corporativos para la Administración Judicial
+split: heldout
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PPT
+  page: 36
+  quote: cuyo importe acumulado sea igual o superior al 70% del valor anual medio del contrato
+fields:
+  economic_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: turnover
+        amount_eur: 837000
+        multiple: 1.5
+        base: annual_value
+      - kind: insurance
+        amount_eur: 600000
+        multiple: null
+        base: null
+    where:
+      doc: PPT
+      page: 35
+      quote: OCHOCIENTOS TREINTA Y SIETE MIL EUROS (837.000,00 €) IVA no incluido
+    checked: corrected
+    confidence: low
+    note: 'Turnover >= 837,000 (1.5 x the average annual value) OR a bank report (''alguno o algunos''),
+      PLUS a mandatory RC insurance of 600,000 per claim (p36, p52). The schema cannot nest an ''o bien''
+      inside cumulative criteria: labelled as turnover + insurance, the bank alternative noted here. The
+      company meets both (1.4M; 600k).'
+    model_check: verified
+  technical_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: similar_services
+        amount_eur: 390600
+        multiple: 0.7
+        base: annual_value
+      - kind: staff
+        amount_eur: null
+        multiple: null
+        base: null
+    where:
+      doc: PPT
+      page: 36
+      quote: cuyo importe acumulado sea igual o superior al 70% del valor anual medio del contrato
+    checked: corrected
+    confidence: high
+    note: At least three good-execution certificates of the same kind of service (evaluation and improvement
+      of corporate IT service processes) totalling >= 390,600; plus CVs of the minimum team (9.1.2.1).
+    model_check: verified
+  certifications:
+    value: []
+    where: absent
+    checked: corrected
+    confidence: high
+    note: ISO 14001 is an unticked option (p37).
+    model_check: not_found
+  classification:
+    value: null
+    where:
+      doc: PPT
+      page: 35
+      quote: No hay grupos de clasificación disponibles para el objeto del pliego.
+      waived: true
+    checked: confirmed
+    confidence: high
+    model_check: explicit_none
+  contract_object:
+    value: Evaluación de la eficiencia de las capacidades de uso de los servicios TI corporativos para
+      la Administración Judicial e implementación de mejoras en los procesos operativos
+    where:
+      doc: PPT
+      page: 5
+      quote: El objeto del contrato consiste en la prestación de los servicios de evaluación de la eficiencia
+        de las
+    checked: corrected
+    confidence: high
+    model_check: not_found
+  required_staff:
+    value:
+    - 'Director Técnico (1): al menos 8 años de experiencia en las tareas del contrato.'
+    - Consultor senior especializado en la evaluación y optimización de los servicios TI (2).
+    - Consultor senior especializado en gestión legal, contractual y de gobernanza de servicios TI (1).
+    where:
+      doc: PPT
+      page: 40
+      quote: Consultor senior especializado en la evaluación y optimización de los servicios TI
+    checked: corrected
+    confidence: high
+    note: Profile requirements in the table on p38-39.
+    model_check: verified
+  execution_place:
+    value: En la sede del adjudicatario; presencia en las dependencias de Ineco en la Comunidad de Madrid
+      si se requiere, y reuniones allí.
+    where:
+      doc: PPT
+      page: 30
+      quote: El lugar de ejecución de los servicios será en la sede del adjudicatario.
+    checked: corrected
+    confidence: high
+    note: New field (22 Nov).
+    model_check: verified
+  budget_eur:
+    value: 110050
+    where:
+      doc: PPT
+      page: 31
+      quote: Importe de los trabajos, presupuesto máximo de licitación (IVA no incluido) 110.050,00 €
+    checked: corrected
+    confidence: high
+    model_check: verified
+  estimated_value_eur:
+    value: 1226050
+    where:
+      doc: PPT
+      page: 34
+      quote: Total del valor estimado, (IVA no incluido) 1.226.050,00 €
+    checked: corrected
+    confidence: high
+    model_check: verified
+  max_duration_months:
+    value: 26
+    where:
+      doc: PPT
+      page: 30
+      quote: por un plazo adicional máximo de VEINTICUATRO (24) MESES
+    checked: corrected
+    confidence: low
+    note: '2 months and 11 days + up to 24 months of extensions: ~26.4 months, labelled 26. The ''plazo
+      máximo 04/05/2026'' on the same page looks like a leftover date.'
+    model_check: verified
+notes: 'Decision no_go: IT service-management consulting (assess how corporate IT services fit the Justice
+  administration''s processes, KPIs, optimisation plans), a line the company does not offer; the technical
+  solvency needs three certificates of that same kind of service totalling 390,600, and a senior team
+  of IT-service and IT-governance/legal consultants (PPT p36-40). Also, the valor estimado is 1.23M with
+  the 24 months of extensions, twice the profile''s 600k ceiling (the budget rule looks at the 110k budget
+  only). Turnover and insurance would pass.'

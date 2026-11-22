@@ -1,0 +1,116 @@
+entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20935313
+title: Servicio de asistencia técnica de primer nivel en municipios de la Provincia de Alicante de menos
+  de 20.000 habitantes.
+split: dev
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PPT
+  page: 1
+  quote: El objeto del contrato es la prestación de servicios de asistencia técnica de primer nivel (L1)
+fields:
+  economic_solvency:
+    value: null
+    where: &id001
+      doc: PCAP
+      page: 24
+      quote: Se exime a los licitadores de la acreditación de la solvencia económica y financiera y técnica
+      waived: true
+    checked: corrected
+    confidence: high
+    note: 'Abierto supersimplificado: solvency waived (art. 159.6 b LCSP).'
+    model_check: explicit_none
+  technical_solvency:
+    value: null
+    where: *id001
+    checked: corrected
+    confidence: high
+    model_check: explicit_none
+  certifications:
+    value: []
+    where: absent
+    checked: corrected
+    confidence: high
+    note: 'PPT 3.6 asks the service to align with the ENS (encrypted remote connections, protected laptops):
+      an execution condition, not a certification to hold.'
+    model_check: not_found
+  classification:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: Not mentioned; the bidder must be registered in ROLECE or the Valencian registry (PCAP p25),
+      which is not a classification.
+    model_check: not_found
+  contract_object:
+    value: Asistencia técnica de primer nivel (L1) para los ayuntamientos de la provincia de Alicante
+      de menos de 20.000 habitantes
+    where:
+      doc: PPT
+      page: 1
+      quote: El objeto del contrato es la prestación de servicios de asistencia técnica de primer nivel
+        (L1)
+    checked: corrected
+    confidence: high
+    note: The model found nothing.
+    model_check: not_found
+  required_staff:
+    value:
+    - 'Técnico (mínimo 1): Técnico Superior en Sistemas Microinformáticos y Redes o equivalente; 2 años
+      en helpdesk/service desk, administración pública o grandes organizaciones y herramientas de ticketing.'
+    where:
+      doc: PCAP
+      page: 25
+      quote: Mínimo de un (1) Técnico, cuya profesionalidad para la correcta ejecución de la prestación
+    checked: corrected
+    confidence: high
+    model_check: verified
+  execution_place:
+    value: Remoto o in situ en los ayuntamientos de la provincia de Alicante, con vehículo propio; respuesta
+      de 1 hora en incidencias críticas, de 9 a 14 h de lunes a viernes.
+    where:
+      doc: PPT
+      page: 2
+      quote: Disponibilidad de Vehículo para desplazamiento en incidencias
+    checked: corrected
+    confidence: high
+    note: New field (22 Nov). Travel hours are paid from the contractor's base (PPT p3); response times
+      PPT p3.
+    model_check: not_found
+  budget_eur:
+    value: 16528.86
+    where:
+      doc: PCAP
+      page: 6
+      quote: 'Presupuesto base cierto (presupuesto base de licitación, IVA excluido): 16.528,86 euros.'
+    checked: confirmed
+    confidence: high
+    model_check: verified
+  estimated_value_eur:
+    value: 33057.72
+    where:
+      doc: PCAP
+      page: 6
+      quote: 33.057,72 euros.
+    checked: corrected
+    confidence: high
+    note: The model found nothing.
+    model_check: not_found
+  max_duration_months:
+    value: 48
+    where:
+      doc: PPT
+      page: 4
+      quote: con la posibilidad de prórroga por otros 2
+    checked: corrected
+    confidence: high
+    note: 2 years + 2 of extension. The model found nothing.
+    model_check: not_found
+notes: 'Decision no_go, made with the company''s facts (22 Nov): first-level user support and desktop
+  configuration (PCs, phones, printers, Office, basic networking) for small town halls across Alicante,
+  remote or on site by car with a 1-hour response for critical incidents. The company states it does not
+  do user support or desktop support and only works on site in Barcelona, Girona and Tarragona. Tiny (16.5k,
+  ~360 hours). Solvency waived.'

@@ -1,0 +1,141 @@
+entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20957998
+title: Contratación del servicio de seguimiento, evaluación continua y gestión de datos del vi plan de
+  infancia y adolescencia de Fuenlabrada y soporte técnico en el reconocimiento ciudad amiga de la infancia
+split: dev
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PCAP
+  page: 38
+  quote: se atenderá a los tres primeros dígitos de los respectivos códigos de la CPV
+fields:
+  economic_solvency:
+    value:
+      any_of: true
+      criteria:
+      - kind: turnover
+        amount_eur: null
+        multiple: 1
+        base: annual_value
+      - kind: insurance
+        amount_eur: null
+        multiple: 1
+        base: estimated_value
+    where:
+      doc: PCAP
+      page: 38
+      quote: al menos una vez el valor anual medio del contrato, si su duración es superior a un año
+    checked: corrected
+    confidence: high
+    note: Turnover >= the average annual value (107,425.26 / 4 = 26,856); for professional services, alternatively
+      an insurance >= the valor estimado. The RC insurance of 1.5 x VE (p39) is an obligation of the winner,
+      not solvency.
+    model_check: unknown_chunk
+  technical_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: similar_services
+        amount_eur: null
+        multiple: 0.7
+        base: annual_value
+    where:
+      doc: PCAP
+      page: 38
+      quote: habrán de tener un importe anual medio (con el IVA desglosado) igual o superior al 70 por
+        ciento de la anualidad media del contrato
+    checked: corrected
+    confidence: high
+    note: Two contracts together >= 70 % of the annual average; similar = same first three CPV digits
+      (853 / 794).
+    model_check: unknown_chunk
+  certifications:
+    value: []
+    where: absent
+    checked: corrected
+    confidence: high
+    model_check: not_found
+  classification:
+    value: null
+    where:
+      doc: PCAP
+      page: 39
+      quote: 'CLASIFICACIÓN EMPRESARIAL: No se exige.'
+      waived: true
+    checked: corrected
+    confidence: high
+    model_check: not_found
+  contract_object:
+    value: Seguimiento, evaluación continua y gestión de datos del VI Plan de Infancia y Adolescencia
+      de Fuenlabrada y soporte técnico en el reconocimiento Ciudad Amiga de la Infancia
+    where:
+      doc: PCAP
+      page: 26
+      quote: SEGUIMIENTO, EVALUACIÓN CONTINUA Y GESTIÓN DE DATOS DEL VI PLAN DE INFANCIA Y ADOLESCENCIA
+        DE FUENLABRADA
+    checked: corrected
+    confidence: high
+    note: Same meaning as the draft; quoted from A) of Anexo I.
+    model_check: verified
+  required_staff:
+    value:
+    - Director/a de programas y equipamiento (1, Grupo II del convenio).
+    - Coordinador/a de proyectos pedagógicos de ocio y tiempo libre (1, Grupo II).
+    - Titulado/a de grado (1, Grupo II).
+    where:
+      doc: PCAP
+      page: 30
+      quote: PREVISIÓN DE HORAS ANUALES PARA LOS COSTES DE LOS DIFERENTES PERFILES PROFESIONALES
+    checked: corrected
+    confidence: low
+    note: From the budget breakdown (p30-31, 3,154 hours over 4 years); the PPT, which may state the requirements,
+      is scanned (no text).
+    model_check: not_found
+  execution_place:
+    value: En el municipio de Fuenlabrada, en las instalaciones municipales destinadas a ello.
+    where:
+      doc: PCAP
+      page: 40
+      quote: La prestación del servicio se realizará en el municipio de Fuenlabrada, en las instalaciones
+        municipales
+    checked: corrected
+    confidence: high
+    note: New field; the draft (re-analysed) had it right.
+    model_check: verified
+  budget_eur:
+    value: 107425.26
+    where:
+      doc: PCAP
+      page: 37
+      quote: 107.425,26 € + 22.559,30 € (IVA al 21%) = 129.984,56 €
+    checked: confirmed
+    confidence: high
+    model_check: verified
+  estimated_value_eur:
+    value: 107425.26
+    where:
+      doc: PCAP
+      page: 37
+      quote: 'TOTAL VALOR ESTIMADO DEL CONTRATO, sin IVA (€): 107.425,26 €'
+    checked: confirmed
+    confidence: high
+    model_check: verified
+  max_duration_months:
+    value: 48
+    where:
+      doc: PCAP
+      page: 44
+      quote: se establece para 4 años, sin posibilidad de prórroga
+    checked: corrected
+    confidence: high
+    note: Same value; the draft quoted a zero-extensions table line instead of the duration clause.
+    model_check: verified
+notes: 'Decision no_go: the trap of the new batch. Monitoring and evaluation of a municipal children and
+  youth plan and support for UNICEF''s Child Friendly City seal: social-policy consulting, priced on education-sector
+  wages (CNAE P855), with a programme director and a leisure-education coordinator. The pliego''s CPVs
+  are 85312300 and 79419000; similar services are judged by the first three CPV digits, so the company''s
+  IT and data work does not count. ''Gestión de datos'' in the title is what let it through. Work in Fuenlabrada.
+  The PPT is scanned.'

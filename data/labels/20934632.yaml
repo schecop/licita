@@ -1,0 +1,133 @@
+entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20934632
+title: Servicio integral de análisis, tratamiento e interpretación de datos de secuenciación genómica
+  (WGS) para la vigilancia epidemiológica en seguridad alimentaria y salud pública.
+split: heldout
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: ANEXO_I
+  page: 11
+  quote: en servicios de igual o similar naturaleza que los del contrato será de 43.400 €
+fields:
+  economic_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: turnover
+        amount_eur: 62000
+        multiple: null
+        base: null
+    where:
+      doc: ANEXO_I
+      page: 10
+      quote: deberá ser igual o superior a 62.000 € (IVA no incluido)
+    checked: corrected
+    confidence: high
+    note: 'Turnover ''en el ámbito al que se refiere el contrato''. The downloaded PCAP is the blank ''pliego
+      tipo'' (Anexo I says ''Cifra: … €''); the filled Anexo I is a separate document on the PLACSP page,
+      added on 22 Nov as ANEXO_I.pdf.'
+    model_check: not_found
+  technical_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: similar_services
+        amount_eur: 43400
+        multiple: 0.7
+        base: budget
+    where:
+      doc: ANEXO_I
+      page: 11
+      quote: en servicios de igual o similar naturaleza que los del contrato será de 43.400 €
+    checked: corrected
+    confidence: high
+    note: Similar = WGS bioinformatics and epidemiological analysis. For new firms only, a responsible
+      person with a degree in biology, biotechnology, bioinformatics, genetics, medicine, pharmacy or
+      veterinary science (p11).
+    model_check: not_found
+  certifications:
+    value: []
+    where: absent
+    checked: corrected
+    confidence: high
+    note: The ENS questions of Anexo X are template boxes with neither ticked (PCAP p56).
+    model_check: not_found
+  classification:
+    value: null
+    where:
+      doc: ANEXO_I
+      page: 12
+      quote: 'QUE LE ACREDITE LA SIGUIENTE CLASIFICACIÓN: No procede'
+      waived: true
+    checked: corrected
+    confidence: high
+    model_check: not_found
+  contract_object:
+    value: Servicio gestionado de análisis bioinformático, tratamiento de información genómica e interpretación
+      epidemiológica de datos de secuenciación genómica completa (WGS) de patógenos alimentarios
+    where:
+      doc: PPT
+      page: 1
+      quote: Constituye el objeto del contrato la prestación de un servicio gestionado integral destinado
+        al
+    checked: corrected
+    confidence: high
+    note: The model found nothing.
+    model_check: not_found
+  required_staff:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: '''Compromiso de adscripción de medios: NO'' and no names required (Anexo I p12-13).'
+    model_check: not_found
+  execution_place:
+    value: En remoto, con los medios del adjudicatario; reuniones telemáticas o en la sede de la DGSP
+      cuando sea necesario.
+    where:
+      doc: ANEXO_I
+      page: 2
+      quote: El servicio se prestará de forma remota mediante los medios habilitados por el adjudicatario
+    checked: corrected
+    confidence: high
+    note: New field (22 Nov). The draft cited the PPT (p8), which says the same.
+    model_check: verified
+  budget_eur:
+    value: 62000
+    where:
+      doc: ANEXO_I
+      page: 7
+      quote: El Presupuesto Base de Licitación del Contrato asciende a 62.000 €, más 13.020 € de IVA (21%)
+    checked: corrected
+    confidence: high
+    model_check: verified
+  estimated_value_eur:
+    value: 62000
+    where:
+      doc: ANEXO_I
+      page: 8
+      quote: 62.000 € 0,0 € 0,0 € 62.000 €
+    checked: corrected
+    confidence: high
+    note: No extensions or modifications. The model found nothing.
+    model_check: not_found
+  max_duration_months:
+    value: 12
+    where:
+      doc: ANEXO_I
+      page: 7
+      quote: El contrato tiene una duración prevista de un (1) año
+    checked: corrected
+    confidence: high
+    note: The model found nothing.
+    model_check: not_found
+notes: 'Decision no_go: the bioinformatics trap behind CPV 72310000 (data processing). A managed service
+  of WGS genome analysis of food-borne pathogens (quality control of sequences, bioinformatic pipelines,
+  phylogeny, epidemiological interpretation, alerts) for the Valencian public-health lab; similar services
+  >= 43,400 in the best year must be of that nature, which the company''s data-engineering projects are
+  not, and it has no bioinformatician or epidemiologist. Remote and small, so the money and place pass.
+  The downloaded PCAP is the blank ''pliego tipo'' (Anexo I says ''Cifra: … €''); the filled Anexo I is
+  a separate document on the PLACSP page, added on 22 Nov as ANEXO_I.pdf.'

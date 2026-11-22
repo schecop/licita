@@ -1,0 +1,131 @@
+entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20957310
+title: Contratación de una solución integral de gestión de servicios y activos de tecnología de la información
+  (ti) en suscripción mensual en la nube (SAAS) para la Sociedad Estatal de Infraestructuras del Transporte
+  Terrestre, S.M.E., S.A.
+split: heldout
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PCAP
+  page: 10
+  quote: consistente en la cesión del derecho de uso de una solución integral de gestión de servicios
+    y activos
+fields:
+  economic_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: turnover
+        amount_eur: 92700
+        multiple: 1.5
+        base: annual_value
+    where:
+      doc: PCAP
+      page: 9
+      quote: últimos concluidos deberá ser superior a 92.700,00 €
+    checked: corrected
+    confidence: high
+    note: The draft's quote did not match (bad_quote), which sent the tender to review before the model.
+    model_check: bad_quote
+  technical_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: similar_services
+        amount_eur: null
+        multiple: 0.5
+        base: estimated_value
+    where:
+      doc: PCAP
+      page: 10
+      quote: por importe equivalente de, al menos, el 50 por 100 del valor estimado
+    checked: corrected
+    confidence: high
+    note: At least one supply of a SaaS IT service and asset management solution in 3 years, >= 50 % of
+      the VE (138,030). The staff table below it belongs to an unticked option (☐) and is empty.
+    model_check: verified
+  certifications:
+    value:
+    - ISO 9001
+    - ENS categoría MEDIA
+    where:
+      doc: PCAP
+      page: 13
+      quote: Se debe disponer del Certificado del Esquema Nacional de Seguridad (ENS), nivel medio
+    checked: corrected
+    confidence: high
+    note: ENS medio (8.8, p13) and a quality certificate ISO 9001 or equivalent (8.5, clause 17.8 on p45).
+      The company holds both.
+    model_check: not_found
+  classification:
+    value: null
+    where:
+      doc: PCAP
+      page: 12
+      quote: No se exige en este contrato.
+      waived: true
+    checked: corrected
+    confidence: high
+    model_check: not_found
+  contract_object:
+    value: Solución integral de gestión de servicios y activos TI (ITSM/ITAM) en suscripción mensual en
+      la nube (SaaS) para 100 usuarios licenciados, con despliegue, soporte y asistencia
+    where:
+      doc: PCAP
+      page: 2
+      quote: El objeto de esta contratación es una solución integral de gestión de servicios y activos
+        de
+    checked: corrected
+    confidence: high
+    note: 'A supply contract: the right to use a standard SaaS product; services are accessory (p2-3).'
+    model_check: not_found
+  required_staff:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: The personnel option in 8.1 is unticked and its table empty.
+    model_check: not_found
+  execution_place:
+    value: null
+    where: absent
+    checked: corrected
+    confidence: high
+    note: New field (22 Nov). SaaS; the regions and provinces on p3 are SEITT's sites, no presence is
+      required.
+    model_check: verified
+  budget_eur:
+    value: 123600
+    where:
+      doc: PCAP
+      page: 4
+      quote: 'Importe sin IVA: 123.600,00 €'
+    checked: corrected
+    confidence: high
+    model_check: verified
+  estimated_value_eur:
+    value: 276060
+    where:
+      doc: PCAP
+      page: 6
+      quote: 'VALOR ESTIMADO DEL CONTRATO, sin IVA (€): 276.060,00 €'
+    checked: corrected
+    confidence: high
+    model_check: verified
+  max_duration_months:
+    value: 60
+    where:
+      doc: PCAP
+      page: 7
+      quote: el importe máximo de las tres eventuales prórrogas de doce meses cada una
+    checked: corrected
+    confidence: high
+    note: 24 months (p16) + three 12-month extensions.
+    model_check: not_found
+notes: 'Decision no_go: the supply of a standard SaaS ITSM/ITAM product (96k of the 123.6k are per-user
+  licences), awarded on price alone, with technical solvency requiring a previous supply of the same kind
+  of SaaS subscription >= 138,030. The company builds software and does not resell licences; it has no
+  ITSM product. Certifications and turnover would pass.'

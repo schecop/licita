@@ -1,0 +1,157 @@
+entry_id: https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20823692
+title: Servicio de transcripción de consulta médica con inteligencia artificial y servicio de provisión
+  de capacidad computacional en Azure OpenAI Service para MAZ M.C.S.S. N.º 11
+split: dev
+status: done
+labelled_by: claude-opus-5-5
+labelled_on: 2026-11-22
+checked_by: null
+decision: no_go
+deciding_clause:
+  doc: PCAP
+  page: 28
+  quote: el Consultor funcional (IA) acreditará titulación universitaria en el ámbito de las ciencias
+    de la salud
+fields:
+  economic_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: turnover
+        amount_eur: null
+        multiple: 1
+        base: budget
+    where:
+      doc: PCAP
+      page: 27
+      quote: por importe igual o superior al presupuesto base de licitación IVA no incluido
+    checked: corrected
+    confidence: high
+    note: 'Only a) is ticked (rendered p27): turnover >= the budget (151,637.56). b) insurance and c)
+      net worth are NOT ticked; the text extraction loses the ticks, the draft listed all three and code
+      made a false no-go on the unticked insurance (609,565 vs 600,000).'
+    model_check: verified
+  technical_solvency:
+    value:
+      any_of: false
+      criteria:
+      - kind: similar_services
+        amount_eur: null
+        multiple: 1
+        base: budget
+      - kind: staff
+        amount_eur: null
+        multiple: null
+        base: null
+    where:
+      doc: PCAP
+      page: 27
+      quote: tres (3) certificados de buena ejecución expedidos o visados por el órgano competente
+    checked: corrected
+    confidence: high
+    note: 'a) ticked: list of similar services plus three good-execution certificates (2023-2025), each
+      >= the budget; b) ticked: CVs of five profiles (p27-28). Both cumulative.'
+    model_check: verified
+  certifications:
+    value:
+    - ISO/IEC 27001
+    - ENS categoría MEDIA
+    where:
+      doc: PPT
+      page: 18
+      quote: Certificación vigente del sistema de gestión de seguridad de la información del proveedor.
+    checked: corrected
+    confidence: low
+    note: 'PPT 6.4.6, minimum security requirements of the solution: ISO 27001 certificate of the provider
+      and ENS medio. A requirement on the offer rather than solvency (Anexo IV point 3 is empty); listed
+      because it is asked of the provider. Not decisive: the company holds both.'
+    model_check: verified
+  classification:
+    value: null
+    where:
+      doc: PCAP
+      page: 29
+      quote: El empresario también podrá acreditar su solvencia aportando el certificado que le acredite
+        la siguiente clasificación
+      waived: true
+    checked: corrected
+    confidence: high
+    note: Only an optional route, with the group table left empty.
+    model_check: not_found
+  contract_object:
+    value: 'Lote 1: transcripción de consulta médica con inteligencia artificial; Lote 2: provisión de
+      PTUs y consumo PAYG en Azure OpenAI Service'
+    where:
+      doc: PCAP
+      page: 1
+      quote: Servicio de transcripción de consulta médica con inteligencia artificial y servicio de provisión
+        de capacidad computacional
+    checked: corrected
+    confidence: high
+    note: Two lots. Lot 2 is Azure OpenAI capacity (PTUs and pay-as-you-go), not 'asesoramiento y gestión
+      de la plataforma Azure' as the draft said.
+    model_check: verified
+  required_staff:
+    value:
+    - 'Service Manager / Jefe de proyecto (Lote 1): 3 años en proyectos tecnológicos en entorno sanitario
+      o sociosanitario.'
+    - 'Consultor funcional (IA) (Lote 1): titulación sanitaria (Medicina, Enfermería u otra), 2 años con
+      usuarios clínicos y 1 año de experiencia asistencial directa.'
+    - 'Arquitecto / Responsable de integración: 3 años integrando sistemas HIS/HCE mediante APIs y SSO.'
+    - 'Responsable de seguridad y protección de datos: 3 años en proyectos con datos sensibles y/o ENS.'
+    - 'Equipo de soporte y formación: 2 años en soporte y formación; dimensionado para los ANS.'
+    where:
+      doc: PCAP
+      page: 27
+      quote: 'Criterios de selección: CV de los siguientes perfiles'
+    checked: corrected
+    confidence: high
+    note: Technical solvency b), p27-28; Anexo V (p30) binds the first two to Lote 1. Lot 2 has a Service
+      Manager (PPT 9.2).
+    model_check: verified
+  execution_place:
+    value: Remoto; reuniones de seguimiento presenciales en las instalaciones de MAZ en Zaragoza o telemáticas.
+    where:
+      doc: PPT
+      page: 7
+      quote: Las reuniones podrán celebrarse de forma presencial en las instalaciones de MAZ en Zaragoza
+        o de forma telemática
+    checked: corrected
+    confidence: high
+    note: New field (22 Nov). No other presence stated.
+    model_check: not_found
+  budget_eur:
+    value: 151637.56
+    where:
+      doc: PCAP
+      page: 1
+      quote: Presupuesto base de licitación (sin IVA) 151.637,56 €
+    checked: confirmed
+    confidence: high
+    model_check: verified
+  estimated_value_eur:
+    value: 609565.07
+    where:
+      doc: PCAP
+      page: 1
+      quote: TOTAL VALOR ESTIMADO 609.565,07 €
+    checked: confirmed
+    confidence: high
+    model_check: verified
+  max_duration_months:
+    value: 48
+    where:
+      doc: PCAP
+      page: 2
+      quote: 3 prórrogas de hasta 12 meses de duración máxima para el lote 1
+    checked: corrected
+    confidence: high
+    note: '1 year (F) + 3 extensions for lot 1 (lot 2: 2 extensions, 36 months). The model found nothing.'
+    model_check: not_found
+notes: 'Decision no_go, for the right reason, not the code''s. Lot 1 (medical transcription with AI) needs
+  a functional consultant with a health degree and a year of direct patient care, a manager with 3 years
+  of healthcare tech projects and HIS/HCE integration experience (PCAP p27-28), plus three good-execution
+  certificates each >= the budget: the company has no healthcare profile or track record. Lot 2 is reselling
+  Azure OpenAI capacity, which the company does not do. The automatic no-go by code was a FALSE reason:
+  an insurance requirement whose box is not ticked (see economic_solvency). Code no-gos on this tender
+  must not count as precise.'
