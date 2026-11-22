@@ -11,6 +11,7 @@ El presupuesto base de licitación asciende a 240.000,00 euros, IVA excluido. El
 3. PLAZO DE EJECUCIÓN
 El plazo de ejecución será de veinticuatro (24) meses desde la formalización, con posibilidad de una prórroga de doce meses.
 Los licitadores se comprometerán a adscribir a la ejecución del contrato un equipo mínimo formado por un jefe de proyecto con cinco años de experiencia y dos desarrolladores.
+Los trabajos se realizarán en las instalaciones del adjudicatario, con una reunión presencial mensual en las dependencias del organismo.
 --- página ---
 4. SOLVENCIA ECONÓMICA Y FINANCIERA
 Los licitadores deberán acreditar un volumen anual de negocios, en el ámbito al que se refiere el contrato, referido al mejor ejercicio dentro de los tres últimos disponibles, por importe igual o superior a 360.000,00 euros.

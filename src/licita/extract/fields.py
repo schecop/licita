@@ -175,7 +175,8 @@ GROUPS: tuple[FieldGroup, ...] = (
     FieldGroup(
         "scope",
         "objeto del contrato prestación del servicio alcance adscripción de medios personales "
-        "equipo de trabajo perfiles profesionales titulación experiencia jefe de proyecto",
+        "equipo de trabajo perfiles profesionales titulación experiencia jefe de proyecto "
+        "lugar de ejecución instalaciones dependencias presencial desplazamiento horario",
         (
             Field(
                 "contract_object",
@@ -188,6 +189,16 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "Medios personales que el licitador debe adscribir al contrato: un elemento por "
                 "perfil, con número, titulación y experiencia mínima si constan. Lista vacía con "
                 "cita si el pliego dice que no se exigen; null sin cita si no aparecen.",
+            ),
+            # where the work is done weighs on whether a company elsewhere can do it at all:
+            # labelling found it decisive in 2 of 9 tenders (FAILURES.md, 2026-11-22)
+            Field(
+                "execution_place",
+                {"type": ["string", "null"]},
+                "Dónde se presta el servicio y qué presencia exige: en las instalaciones del "
+                "cliente (ciudad), del adjudicatario o en remoto; con qué frecuencia o dedicación "
+                "presencial (jornada completa, horas al mes, visitas periódicas) y el plazo máximo "
+                "para presentarse en el sitio si lo hay. Una frase con las palabras del pliego.",
             ),
         ),
     ),

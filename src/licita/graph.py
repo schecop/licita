@@ -38,6 +38,7 @@ from licita.documents.source import local_documents, tender_folder
 from licita.extract.citations import Citation, FieldResult, check_field
 from licita.extract.extractor import extract_group
 from licita.extract.fields import GROUPS
+from licita.knowledge import Fact, FactKey
 from licita.llm.base import LLMClient
 from licita.llm.metered import Call
 from licita.placsp.feed import Tender
@@ -75,6 +76,9 @@ class Deps:
     calls: list[Call] = field(default_factory=list)  # shared with the Metered clients, if any
     extraction_prompt: str = ""
     decision_prompt: str = ""
+    # what Licita knows about the company and what it can ask (ADR-0004); empty: no needs_info
+    facts: list[Fact] = field(default_factory=list)
+    catalogue: list[FactKey] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.extraction_prompt = self.extraction_prompt or (PROMPTS / "extraction.md").read_text(
@@ -179,7 +183,13 @@ def _nodes(d: Deps) -> dict[str, Node]:
         cited_ids = {f.citation.chunk_id for f in s["fields"].values() if f.citation}
         cited = [s["chunks"][i] for i in sorted(cited_ids)]
         request = render_request(
-            d.profile, s["tender"].title, s["fields"], s["requirements"], cited
+            d.profile,
+            s["tender"].title,
+            s["fields"],
+            s["requirements"],
+            cited,
+            d.facts,
+            d.catalogue,
         )
         outcome = await model_decision(
             d.decision,
@@ -188,6 +198,8 @@ def _nodes(d: Deps) -> dict[str, Node]:
             {c.id: c for c in cited},
             a.cascade_threshold,
             a.decision_max_tokens,
+            keys=[k.key for k in d.catalogue],
+            facts_used=tuple(f.id for f in d.facts),
         )
         return {"outcome": outcome}
 
@@ -276,6 +288,7 @@ def summarise(node: str, update: dict[str, Any]) -> dict[str, Any]:
             "route": o.route,
             "by": o.decided_by,
             "reason": o.reason,
+            "needs_info": [n.key for n in o.needs_info],
         }
     return out
 
@@ -336,6 +349,8 @@ def record(a: Analysis) -> dict[str, Any]:
             "reason": o.reason,
             "confidence": o.confidence,
             "citation": cite(o.citation),
+            "needs_info": [{"key": n.key, "why": n.why} for n in o.needs_info],
+            "facts_used": list(o.facts_used),
         },
         "events": [{"node": e.node, **e.summary} for e in a.events],
         "fields": {

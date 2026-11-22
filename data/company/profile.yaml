@@ -23,3 +23,11 @@ solvency:
   ens_level: medio                 # Esquema Nacional de Seguridad
   classification: null             # no state classification (only required above thresholds)
 languages: [es, ca, en]
+# Onboarding seed of what Licita knows (ADR-0004): only what this profile already says. Everything
+# else is asked when a tender needs it, and learned (data/licita.db, company_facts).
+knowledge:
+  services.lines:          # incomplete on purpose: "not_offered" is asked the first time it matters
+    offered: [desarrollo de software a medida, ingeniería y analítica de datos, cuadros de mando,
+              soporte de aplicaciones para la administración]
+  tech.stack:              # incomplete on purpose: languages and frameworks are asked
+    platforms: [dbt, AWS, Azure]

@@ -4,7 +4,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 
 **Classes:** ingestion · PDF parsing · retrieval · extraction · rules · model · labels · front
 
-**Summary by class:** ingestion 3 · rules 3 · PDF parsing 1 · extraction 2 · model 2
+**Summary by class:** ingestion 3 · rules 3 · PDF parsing 2 · extraction 4 · model 3 · labels 1
 
 <!-- Template:
 ## YYYY-MM-DD · <short title>
@@ -14,6 +14,41 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Fix:**
 - **Regression test / eval case:**
 -->
+
+## 2026-11-22 · The decision cannot see an on-site requirement: no field holds it
+- **Symptom:** San Fulgencio (desktop support) needs someone on site within half an hour of a call and visits every 1-3 working days (PCAP p1-2). With `needs_info` available, the real model asked only for the company's track record, never for where it can work on site.
+- **Found by:** the first real run of `needs_info` on the 4 tenders where labelling had to guess.
+- **Root cause (extraction):** the decision reads the extracted fields and their cited chunks only. No field asks for the place of execution or presence required, so the clause never reaches the decision. Labelling found the same clause decisive in two tenders (San Fulgencio, Policía: full time on the Police premises in Madrid).
+- **Fix:** pending (Pablo): a field in the `scope` group for place of execution and presence (where, how often, response time), labelled on the 9.
+- **Regression test / eval case:** 20957352 (gold no-go, deciding clause PCAP p2), 20913966.
+
+## 2026-11-22 · A decision cut at max_tokens by its own reasoning
+- **Symptom:** Funerarias de Madrid: "the decision was cut at max_tokens"; the call used all 2,048 output tokens (5,584 in).
+- **Found by:** first real run with the company knowledge in the decision request.
+- **Root cause (model):** the prompt did not bound `reason`; with more to weigh (facts, catalogue, needs_info) the model wrote a page of reasoning before calling the tool.
+- **Fix:** `reason` at most three sentences in `prompts/decision.md`; `decision_max_tokens` 2,048 → 4,096 (a cut call is still reported, never guessed). Re-run: a decision with three `needs_info` keys, in 6 calls, $0.0066.
+- **Regression test / eval case:** `test_a_decision_cut_at_max_tokens_goes_to_review` (unchanged); 20571167 in the eval set.
+
+## 2026-11-22 · A field sent as a bare value crashed the graph
+- **Symptom:** `licita analyse 20913966` died in `extract` with `AttributeError: 'str' object has no attribute 'get'`.
+- **Found by:** real run (the same tender extracted fine on 20 Nov: the model's output varies).
+- **Root cause (extraction):** the model sent one field as a bare string instead of `{value, chunk_id, quote}`; `check_field` assumed an object.
+- **Fix:** a bare value is a value with no citation: `uncited`, so the tender goes to review like any uncited field.
+- **Regression test / eval case:** `test_a_bare_value_instead_of_an_object_is_uncited_not_a_crash` (tests/test_citations.py).
+
+## 2026-11-22 · Ticked boxes are lost in the PDF text
+- **Symptom:** Zona Franca's PCAP reads "Acreditación de la solvencia ... mediante clasificación: SI / NO" in the extracted text; the rendered page shows NO ticked. The model reported classification `not_found`.
+- **Found by:** labelling (rendering the page as an image to check).
+- **Root cause (PDF parsing):** the boxes are drawn shapes, not characters; PyMuPDF's text has no trace of which one is ticked. Some pliegos use ☒/☐ characters (Correos), which survive.
+- **Fix:** none yet. Options: detect filled box shapes next to "SI"/"NO" with PyMuPDF drawings, or render the cuadro pages and ask a vision model. Logged for after the week.
+- **Regression test / eval case:** 20836815, field `classification` (gold: waived, PCAP p8).
+
+## 2026-11-22 · The labels drafted by the model were wrong in half the fields
+- **Symptom:** labelling 9 tenders from the model's drafts, 52% of fields had to be corrected: a second solvency criterion missed, a staff profile missed, certifications dropped from a list of nine, the client's own Director Técnico listed as a profile to supply, a coordinator invented.
+- **Found by:** labelling independently from the PDFs (not from the draft), then comparing.
+- **Root cause (labels):** a draft anchors the labeller; confirming it field by field would have hidden the model's errors in the gold.
+- **Fix:** labels read from the PDFs first, the draft compared after; `checked: confirmed/corrected` measures how much was changed (48 / 52%). Labelled by Claude with confidence per field; Pablo checks every decision, every low-confidence field and a sample (`checked_by`).
+- **Regression test / eval case:** `licita eval` reports "fields confirmed as drafted"; a value near 100% is a warning sign.
 
 ## 2026-11-20 · Solvency schema assumed a fixed amount: half the tenders to review
 - **Symptom:** after the max_tokens fix, 5 of 9 tenders still went to review with "solvency not established" (turnover and similar services `not_found`).

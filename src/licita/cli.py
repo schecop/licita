@@ -14,16 +14,18 @@ from pathlib import Path
 import httpx
 
 from licita import budget
+from licita.answers import FollowUp, Saved, answer, load_taxonomy, open_question, seed_facts
 from licita.config import AppConfig, load_config
 from licita.env import MissingSecretError, load_env
 from licita.evals.run import run_eval
 from licita.graph import Deps, Event, record, stream
+from licita.knowledge import KnowledgeStore
 from licita.llm.factory import LazyLLM
 from licita.llm.metered import Call, Metered
 from licita.placsp.audit import audit
 from licita.placsp.feed import MADRID, parse_page
 from licita.placsp.fetch import FeedFetcher, NotAFeedError
-from licita.profile import load_profile
+from licita.profile import CompanyProfile, load_profile
 from licita.retrieval.embed import HashingEmbedder
 from licita.rules import Screening, screen
 from licita.store import Store
@@ -133,6 +135,17 @@ def print_event(e: Event) -> None:
     print(f"  ✓ {e.node:15} {detail}")
     if o:
         print(f"  → {o['decision'] or 'sin decisión'} ({o['route']}, por {o['by']}): {o['reason']}")
+        if o.get("needs_info"):
+            print(f"  ? falta saber de la empresa: {', '.join(o['needs_info'])}")
+
+
+def _knowledge(cfg: AppConfig, profile: CompanyProfile) -> KnowledgeStore:
+    """The company knowledge, with the seed taxonomy and the onboarding facts loaded (both are
+    no-ops once done: unchanged keys are not re-versioned, learned facts never overwritten)."""
+    ks = KnowledgeStore(cfg.placsp.db_path)
+    load_taxonomy(ks, cfg.knowledge.taxonomy_path)
+    seed_facts(ks, cfg.knowledge.company_id, profile.knowledge, answered_by="onboarding")
+    return ks
 
 
 def _analyse(cfg: AppConfig, entry: str, now: datetime) -> int:
@@ -159,16 +172,22 @@ def _analyse(cfg: AppConfig, entry: str, now: datetime) -> int:
     print(tender.title[:90])
     print(tender.buyer or "")
     print("warning: embeddings = hashing (bag of words) until the retrieval comparison picks one")
+    profile = load_profile(cfg.rules.profile_path)
+    company = cfg.knowledge.company_id
+    ks = _knowledge(cfg, profile)
     deps = Deps(
         cfg,
-        load_profile(cfg.rules.profile_path),
+        profile,
         roles["extraction"],
         roles["decision"],
         HashingEmbedder(),
         now,
         extraction_mode=cfg.llm["extraction"].structured_output,
         calls=calls,
+        facts=ks.facts(company),
+        catalogue=ks.fact_keys(),
     )
+    number = tender.entry_id.rsplit("/", 1)[-1]
     exporter = LangfuseExporter.from_env()
     trace = Trace("tender", tender_id=tender.entry_id) if exporter else None
 
@@ -183,6 +202,15 @@ def _analyse(cfg: AppConfig, entry: str, now: datetime) -> int:
                     data = json.dumps(record(item), ensure_ascii=False, indent=1, default=str)
                     out.write_text(data, "utf-8")
                     print(f"  saved {out}")
+                    o = item.outcome
+                    ks.record_decision(f"{number}@{now.isoformat()}", list(o.facts_used))
+                    for need in o.needs_info:  # asked once per key, whatever the tender
+                        qid = open_question(ks, company, need.key, number)
+                        q = ks.question(qid)
+                        assert q is not None
+                        print(
+                            f"  pregunta #{qid} ({need.key}), {len(q.tenders)} pliego(s) esperando"
+                        )
             if exporter and trace:
                 await exporter.export(trace)
         finally:
@@ -190,6 +218,7 @@ def _analyse(cfg: AppConfig, entry: str, now: datetime) -> int:
                 await m.aclose()
             if exporter:
                 await exporter.aclose()
+            ks.close()
 
     try:
         asyncio.run(run())
@@ -200,6 +229,69 @@ def _analyse(cfg: AppConfig, entry: str, now: datetime) -> int:
         spent = budget.record(calls, run_id=f"analyse-{entry}")
     print(f"{len(calls)} model calls, ${spent:.4f}")
     return 0
+
+
+def _questions(cfg: AppConfig) -> int:
+    """The question queue: what Licita needs to know about the company, most tenders first."""
+    ks = _knowledge(cfg, load_profile(cfg.rules.profile_path))
+    try:
+        qs = ks.questions(cfg.knowledge.company_id)
+        if not qs:
+            print("no open questions")
+        for q in qs:
+            last = ks.turns(q.id)[-1]
+            print(
+                f"#{q.id} [{q.status}] {q.key} · {len(q.tenders)} pliego(s): {', '.join(q.tenders)}"
+            )
+            print(f"    {last.text}")
+        known = ks.facts(cfg.knowledge.company_id)
+        print()
+        print(f"{len(known)} facts known: " + ", ".join(f"{f.key} ({f.status})" for f in known))
+    finally:
+        ks.close()
+    return 0
+
+
+def _answer(cfg: AppConfig, question_id: int, text: str, by: str) -> int:
+    """Answer a question as the company: stored only when complete, else Licita asks back."""
+    ks = _knowledge(cfg, load_profile(cfg.rules.profile_path))
+    calls: list[Call] = []
+    choice = cfg.llm["fact_extraction"]
+    llm = Metered(
+        LazyLLM(choice), "fact_extraction", choice.usd_per_mtok_in, choice.usd_per_mtok_out, calls
+    )
+
+    async def run() -> int:
+        try:
+            out = await answer(
+                ks,
+                llm,
+                question_id,
+                text,
+                answered_by=by,
+                max_followups=cfg.knowledge.max_followups,
+            )
+        finally:
+            await llm.aclose()
+        if isinstance(out, FollowUp):
+            print(f"Licita: {out.question}")
+            print(f'(responde con: licita answer {question_id} "...")')
+        elif isinstance(out, Saved):
+            print(f"guardado: {out.fact.key} = {json.dumps(out.fact.value, ensure_ascii=False)}")
+            for n in out.tenders:
+                print(f"  re-decidir: licita analyse {n}")
+        else:
+            print(f"guardado incompleto ({', '.join(out.missing)} sin responder): a revisión")
+        return 0
+
+    try:
+        return asyncio.run(run())
+    except (MissingSecretError, ValueError) as e:
+        print(f"error: {e}")
+        return 1
+    finally:
+        ks.close()
+        budget.record(calls, run_id=f"answer-{question_id}")
 
 
 def main(
@@ -238,6 +330,11 @@ def main(
         default="dev",
         help="labels to score (default dev; the coach never reads heldout)",
     )
+    sub.add_parser("questions", help="what Licita needs to know about the company")
+    reply = sub.add_parser("answer", help="answer a question as the company")
+    reply.add_argument("question", type=int, help="question number (see `licita questions`)")
+    reply.add_argument("text", help="the answer, in your own words")
+    reply.add_argument("--by", default="cli", help="who answers (default: cli)")
     inbox = sub.add_parser("inbox", help="open tenders that pass the deterministic rules")
     inbox.add_argument("--today", type=date.fromisoformat, default=None)
     inbox.add_argument("--no-go", action="store_true", help="also list IT tenders the rules drop")
@@ -255,6 +352,10 @@ def main(
         return _audit_feed(cfg, args.pages)
     if args.command == "eval":
         return run_eval(cfg, None if args.split == "all" else args.split)
+    if args.command == "questions":
+        return _questions(cfg)
+    if args.command == "answer":
+        return _answer(cfg, args.question, args.text, args.by)
     today = args.today or datetime.now(MADRID).date()
     if args.command == "ingest":
         with client or httpx.Client(follow_redirects=True) as c:

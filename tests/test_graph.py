@@ -68,6 +68,10 @@ GOOD: dict[str, tuple[Any, str | None]] = {
         ["jefe de proyecto con cinco años de experiencia", "dos desarrolladores"],
         "un jefe de proyecto con cinco años de experiencia y dos desarrolladores",
     ),
+    "execution_place": (
+        "en las instalaciones del adjudicatario, con una reunión presencial mensual",
+        "Los trabajos se realizarán en las instalaciones del adjudicatario",
+    ),
 }
 N = len(GROUPS)  # one extraction call per field group
 
@@ -369,3 +373,81 @@ def test_the_whole_analysis_is_saved_as_json(cfg: AppConfig, policia: Tender) ->
     assert r["fields"]["economic_solvency"]["check"] == "verified"
     assert set(r["hits"]) == {g.name for g in GROUPS}
     assert [e["node"] for e in r["events"]][-1] == "decide"
+
+
+# --- needs_info: the decision asks the company instead of guessing (ADR-0004) -----------------
+
+
+def _knowledge() -> tuple[list[Any], list[Any]]:
+    """The seed taxonomy and the onboarding facts, as the CLI loads them."""
+    from licita.answers import load_taxonomy, seed_facts
+    from licita.knowledge import KnowledgeStore
+
+    ks = KnowledgeStore(":memory:")
+    catalogue = load_taxonomy(ks, Path("data/company/taxonomy.yaml"))
+    seed_facts(ks, "dades-i-codi", PROFILE.knowledge, answered_by="onboarding")
+    return ks.facts("dades-i-codi"), catalogue
+
+
+def asker(*needs: tuple[str, str], quote: str = "No se exige clasificación empresarial.") -> Any:
+    def step(req: Request) -> LLMResponse:
+        return call(
+            "decide",
+            decision="needs_info",
+            confidence=0.5,
+            reason="depende de dónde puede trabajar presencialmente la empresa",
+            chunk_id=_cite(req, quote),
+            quote=quote,
+            needs_info=[{"key": k, "why": w} for k, w in needs],
+        )
+
+    return step
+
+
+@pytest.mark.usefixtures("with_pliego")
+def test_the_decision_asks_for_a_fact_instead_of_guessing(cfg: AppConfig, policia: Tender) -> None:
+    facts, catalogue = _knowledge()
+    dec = ScriptedLLM(
+        [
+            asker(
+                ("delivery.onsite", "el servicio exige presencia diaria en Madrid"),
+                ("delivery.onsite", "repetida"),  # asked twice: kept once
+                ("no.such.key", "inventada"),  # not in the catalogue: dropped
+            )
+        ]
+    )
+    d = _deps(cfg, ScriptedLLM([extractor(GOOD)] * N), dec, facts=facts, catalogue=catalogue)
+    o = _run(d, policia).outcome
+    assert (o.decision, o.route, o.decided_by) == (None, "review", "model")
+    assert [n.key for n in o.needs_info] == ["delivery.onsite"]
+    assert o.citation is not None  # the clause that raises the doubt is still cited
+    assert o.facts_used == tuple(f.id for f in facts)
+    # the model saw what is known, what is not, and could only pick existing keys
+    request = dec.requests[0].messages[0].content  # type: ignore[union-attr]
+    assert '"clave": "tech.stack"' in request and '"estado": "incomplete"' in request
+    assert '"clave": "delivery.onsite"' in request and '"conocido": "no"' in request
+    schema = dec.requests[0].tools[0].input_schema
+    assert "needs_info" in schema["properties"]["decision"]["enum"]
+    assert (
+        "delivery.onsite"
+        in schema["properties"]["needs_info"]["items"]["properties"]["key"]["enum"]
+    )
+
+
+@pytest.mark.usefixtures("with_pliego")
+def test_needs_info_with_no_known_key_is_plain_review(cfg: AppConfig, policia: Tender) -> None:
+    facts, catalogue = _knowledge()
+    dec = ScriptedLLM([asker(("no.such.key", "inventada"))])
+    d = _deps(cfg, ScriptedLLM([extractor(GOOD)] * N), dec, facts=facts, catalogue=catalogue)
+    o = _run(d, policia).outcome
+    assert (o.decision, o.route, o.needs_info) == (None, "review", ())
+    assert "without a known key" in o.reason
+
+
+@pytest.mark.usefixtures("with_pliego")
+def test_without_a_catalogue_the_model_cannot_ask(cfg: AppConfig, policia: Tender) -> None:
+    dec = ScriptedLLM([decider("go", 0.95, "No se exige clasificación empresarial.")])
+    _run(_deps(cfg, ScriptedLLM([extractor(GOOD)] * N), dec), policia)
+    schema = dec.requests[0].tools[0].input_schema
+    assert schema["properties"]["decision"]["enum"] == ["go", "no_go"]
+    assert "needs_info" not in schema["properties"]

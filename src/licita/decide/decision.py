@@ -5,11 +5,19 @@ Who decides, in order:
 2. No documents -> no decision: review.
 3. A solvency requirement plainly failed (licita.decide.requirements) -> no-go by code, citing the
    clause.
-4. Otherwise the decision model: go / no-go + confidence + the deciding clause.
+4. Otherwise the decision model: go / no-go + confidence + the deciding clause, or `needs_info`
+   when the call hinges on something about the company that Licita does not know yet (ADR-0004):
+   the model names the fact keys it needs instead of guessing, and the tender goes to review
+   while the company is asked.
 
 The cascade then routes the model's decision: auto-accepted only with a verified citation and a
 confidence at or above the threshold; everything else goes to the review inbox. The threshold is a
 placeholder until the evals measure the value that gives >= 95% precision (CLAUDE.md).
+
+The model sees what Licita knows about the company (the current facts, with their status) and
+the catalogue of fact keys, known or not, so it can only ask for keys that exist. Opening the
+questions and recording the facts a decision used is the caller's job: the graph stays free of
+the database.
 """
 
 from __future__ import annotations
@@ -22,23 +30,50 @@ from typing import Any, Literal
 from licita.decide.requirements import Requirement
 from licita.documents.chunk import Chunk
 from licita.extract.citations import Citation, FieldResult, check_field
+from licita.knowledge import Fact, FactKey
 from licita.llm.base import LLMClient, ToolSpec, UserMessage
 from licita.profile import CompanyProfile
 
 TOOL = "decide"
-SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {
-        "decision": {"type": "string", "enum": ["go", "no_go"]},
+
+
+def decision_schema(keys: Sequence[str]) -> dict[str, Any]:
+    """The tool schema. `needs_info` is offered only when there is a catalogue to ask from, and
+    its keys are an enum of that catalogue: the model cannot invent a key."""
+    decisions = ["go", "no_go", "needs_info"] if keys else ["go", "no_go"]
+    properties: dict[str, Any] = {
+        "decision": {"type": "string", "enum": decisions},
         "confidence": {"type": "number", "minimum": 0, "maximum": 1},
         "reason": {"type": "string"},
         "chunk_id": {"type": ["string", "null"]},
         "quote": {"type": ["string", "null"]},
-    },
-    "required": ["decision", "confidence", "reason", "chunk_id", "quote"],
-}
+    }
+    if keys:
+        properties["needs_info"] = {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "key": {"type": "string", "enum": list(keys)},
+                    "why": {"type": "string"},
+                },
+                "required": ["key", "why"],
+            },
+        }
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": ["decision", "confidence", "reason", "chunk_id", "quote"],
+    }
+
 
 DecidedBy = Literal["rules", "requirements", "model", "none"]
+
+
+@dataclass(frozen=True)
+class NeedInfo:
+    key: str
+    why: str  # what the decision needs, for the reviewer; the company gets the generic question
 
 
 @dataclass(frozen=True)
@@ -49,6 +84,8 @@ class Outcome:
     reason: str
     confidence: float | None = None
     citation: Citation | None = None
+    needs_info: tuple[NeedInfo, ...] = ()  # set: no decision until the company answers
+    facts_used: tuple[int, ...] = ()  # the company facts the model was shown
 
 
 def cascade(
@@ -57,11 +94,49 @@ def cascade(
     reason: str,
     citation: Citation | None,
     threshold: float,
+    facts_used: tuple[int, ...] = (),
 ) -> Outcome:
     if citation is None:
-        return Outcome(decision, "review", "model", f"{reason} [uncited: to review]", confidence)
+        return Outcome(
+            decision,
+            "review",
+            "model",
+            f"{reason} [uncited: to review]",
+            confidence,
+            facts_used=facts_used,
+        )
     route: Literal["auto", "review"] = "auto" if confidence >= threshold else "review"
-    return Outcome(decision, route, "model", reason, confidence, citation)
+    return Outcome(decision, route, "model", reason, confidence, citation, facts_used=facts_used)
+
+
+def render_company(
+    profile: CompanyProfile, facts: Sequence[Fact], catalogue: Sequence[FactKey]
+) -> str:
+    """The company as the decision model reads it: the profile basics, what has been learned
+    (with status), and the keys nobody has answered yet."""
+    basics = profile.model_dump(mode="json", include={"name", "summary", "solvency"})
+    known = {f.key: f for f in facts}
+    learned = [
+        {"clave": f.key, "estado": f.status, "valor": f.value, "fuente": f.source} for f in facts
+    ]
+    keys = [
+        {
+            "clave": k.key,
+            "tema": k.description,
+            "conocido": "sí"
+            if (f := known.get(k.key)) and f.status == "complete"
+            else "en parte"
+            if f
+            else "no",
+        }
+        for k in catalogue
+    ]
+    return (
+        f"Perfil:\n{json.dumps(basics, ensure_ascii=False, indent=1)}\n\n"
+        f"Lo que sabemos de la empresa:\n{json.dumps(learned, ensure_ascii=False, indent=1)}\n\n"
+        f"Temas sobre los que se puede preguntar a la empresa:\n"
+        f"{json.dumps(keys, ensure_ascii=False, indent=1)}"
+    )
 
 
 def render_request(
@@ -70,8 +145,9 @@ def render_request(
     fields: Mapping[str, FieldResult],
     requirements: Sequence[Requirement],
     chunks: Sequence[Chunk],
+    facts: Sequence[Fact] = (),
+    catalogue: Sequence[FactKey] = (),
 ) -> str:
-    company = profile.model_dump(mode="json", include={"name", "summary", "solvency"})
     data = {
         name: {
             "value": f.value,
@@ -84,11 +160,20 @@ def render_request(
     cited = "\n\n".join(c.render() for c in chunks)
     return (
         f"Licitación: {title}\n\n"
-        f"Empresa:\n{json.dumps(company, ensure_ascii=False, indent=1)}\n\n"
+        f"Empresa:\n{render_company(profile, facts, catalogue)}\n\n"
         f"Datos extraídos:\n{json.dumps(data, ensure_ascii=False, indent=1)}\n\n"
         f"Comprobaciones del código:\n{json.dumps(checks, ensure_ascii=False, indent=1)}\n\n"
         f"Fragmentos citados:\n\n{cited}\n\nLlama a {TOOL}."
     )
+
+
+def _needs(args: Mapping[str, Any], keys: Sequence[str]) -> tuple[NeedInfo, ...]:
+    """The keys asked for, known to the catalogue, once each (a provider may skip the enum)."""
+    seen: dict[str, NeedInfo] = {}
+    for item in args.get("needs_info") or []:
+        if isinstance(item, Mapping) and item.get("key") in keys and item["key"] not in seen:
+            seen[item["key"]] = NeedInfo(item["key"], str(item.get("why", "")))
+    return tuple(seen.values())
 
 
 async def model_decision(
@@ -98,21 +183,37 @@ async def model_decision(
     chunks: Mapping[str, Chunk],
     threshold: float,
     max_tokens: int = 2048,
+    keys: Sequence[str] = (),
+    facts_used: tuple[int, ...] = (),
 ) -> Outcome:
     response = await llm.complete(
         system=system,
         messages=[UserMessage(request)],
-        tools=[ToolSpec(TOOL, "Registra la decisión go / no_go con su cita.", SCHEMA)],
+        tools=[ToolSpec(TOOL, "Registra la decisión con su cita.", decision_schema(keys))],
         max_tokens=max_tokens,
     )
     if response.stop == "max_tokens":  # a cut tool call may still hold "go" and nothing else
         return Outcome(None, "review", "model", "the decision was cut at max_tokens")
     call = next((c for c in response.tool_calls if c.name == TOOL), None)
     args = call.arguments if call and not call.bad_arguments else {}
-    if args.get("decision") not in ("go", "no_go"):
-        return Outcome(None, "review", "model", "the decision model returned no decision")
-    checked = check_field("decision", {"value": args["decision"], **args}, chunks)
+    decision = args.get("decision")
+    reason = str(args.get("reason", ""))
     confidence = min(max(float(args.get("confidence") or 0), 0.0), 1.0)
-    return cascade(
-        args["decision"], confidence, str(args.get("reason", "")), checked.citation, threshold
-    )
+    if decision == "needs_info":
+        needs = _needs(args, keys)
+        if not needs:
+            return Outcome(
+                None,
+                "review",
+                "model",
+                f"needs_info without a known key: {reason}",
+                facts_used=facts_used,
+            )
+        checked = check_field("decision", {"value": decision, **args}, chunks)
+        return Outcome(
+            None, "review", "model", reason, confidence, checked.citation, needs, facts_used
+        )
+    if decision not in ("go", "no_go"):
+        return Outcome(None, "review", "model", "the decision model returned no decision")
+    checked = check_field("decision", {"value": decision, **args}, chunks)
+    return cascade(decision, confidence, reason, checked.citation, threshold, facts_used)

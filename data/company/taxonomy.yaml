@@ -1,0 +1,181 @@
+# Seed taxonomy of company facts (ADR-0004). Loaded on every start: an unchanged key is a no-op,
+# a changed one becomes a new version. Questions are generic: they never name a tender.
+# `description` of each property is read by the extraction model and used, word for word, to
+# ask back for what is missing. `required` is checked by code only: the model never sees it,
+# so it is not tempted to invent a field the company did not state.
+# Every schema allows `extra`: what a company wants to add without changing the schema.
+
+delivery.onsite:
+  kind: capability
+  description: Dónde y cómo puede la empresa trabajar presencialmente en las instalaciones del cliente.
+  question: >-
+    ¿En qué provincias puede su empresa prestar servicio presencial recurrente en las instalaciones
+    del cliente? ¿Acepta contratos con presencia diaria o a jornada completa allí? ¿En cuánto tiempo
+    puede tener a alguien en el sitio ante un aviso?
+  schema:
+    type: object
+    properties:
+      onsite_provinces:
+        type: array
+        items: {type: string}
+        description: las provincias donde puede prestar servicio presencial recurrente
+      full_time_onsite:
+        type: boolean
+        description: si acepta presencia diaria o a jornada completa en las instalaciones del cliente
+      response_hours:
+        type: [number, "null"]
+        description: el tiempo mínimo, en horas, para tener a alguien en el sitio ante un aviso
+      extra: {type: object}
+    required: [onsite_provinces, full_time_onsite]
+
+services.lines:
+  kind: capability
+  description: Las líneas de servicio que la empresa presta a clientes, y las que no.
+  question: >-
+    ¿Qué tipos de servicio presta su empresa a clientes (por ejemplo desarrollo a medida, datos y BI,
+    cloud y plataformas, ciberseguridad técnica, consultoría de cumplimiento ENS/RGPD/ISO, soporte a
+    usuarios y microinformática, sistemas industriales u OT) y cuáles no presta?
+  schema:
+    type: object
+    properties:
+      offered:
+        type: array
+        items: {type: string}
+        description: los servicios que sí presta a clientes
+      not_offered:
+        type: array
+        items: {type: string}
+        description: los servicios que no presta
+      extra: {type: object}
+    required: [offered, not_offered]
+
+tech.stack:
+  kind: capability
+  description: Tecnologías con experiencia demostrable en proyectos en producción.
+  question: >-
+    ¿Con qué lenguajes, frameworks y plataformas tiene su equipo experiencia demostrable en proyectos
+    en producción?
+  schema:
+    type: object
+    properties:
+      languages_frameworks:
+        type: array
+        items: {type: string}
+        description: los lenguajes y frameworks con experiencia en producción
+      platforms:
+        type: array
+        items: {type: string}
+        description: las plataformas (cloud, bases de datos, contenedores, productos) con experiencia en producción
+      extra: {type: object}
+    required: [languages_frameworks, platforms]
+
+vendors.partnerships:
+  kind: capability
+  description: Acuerdos con fabricantes de software o hardware.
+  question: >-
+    ¿Es su empresa partner, distribuidor o integrador autorizado de algún fabricante? ¿Revende
+    licencias o el soporte oficial del fabricante?
+  schema:
+    type: object
+    properties:
+      authorised_partner_of:
+        type: array
+        items: {type: string}
+        description: los fabricantes de los que es partner o distribuidor autorizado (lista vacía si ninguno)
+      resells_licences:
+        type: boolean
+        description: si revende licencias o el soporte oficial de fabricantes
+      extra: {type: object}
+    required: [authorised_partner_of, resells_licences]
+
+staff.certifications:
+  kind: capability
+  description: Certificaciones individuales que tiene la plantilla.
+  question: >-
+    ¿Qué certificaciones individuales tiene su plantilla (de fabricante, de seguridad, de gestión de
+    proyectos...) y cuántas personas tienen cada una?
+  schema:
+    type: object
+    properties:
+      certifications:
+        type: array
+        description: las certificaciones individuales de la plantilla, con cuántas personas tienen cada una
+        items:
+          type: object
+          properties:
+            name: {type: string, description: el nombre de la certificación}
+            holders: {type: integer, description: cuántas personas la tienen}
+          required: [name, holders]
+      extra: {type: object}
+    required: [certifications]
+
+staff.profiles:
+  kind: capability
+  description: Perfiles profesionales de la plantilla y cuántas personas puede dedicar a un contrato.
+  question: >-
+    ¿Qué perfiles tiene su plantilla (por ejemplo jefe de proyecto, ingeniero de datos, científico de
+    datos, desarrollador, arquitecto cloud), cuántas personas de cada uno y con cuántos años de
+    experiencia? ¿Cuántas personas puede dedicar a la vez a un mismo contrato?
+  schema:
+    type: object
+    properties:
+      profiles:
+        type: array
+        description: los perfiles de la plantilla, con cuántas personas y años de experiencia
+        items:
+          type: object
+          properties:
+            role: {type: string, description: el perfil}
+            people: {type: integer, description: cuántas personas tienen ese perfil}
+            min_years: {type: integer, description: los años de experiencia del menos experimentado}
+          required: [role, people, min_years]
+      max_people_per_contract:
+        type: integer
+        description: cuántas personas puede dedicar a la vez a un mismo contrato
+      extra: {type: object}
+    required: [profiles, max_people_per_contract]
+
+track_record.projects:
+  kind: capability
+  description: Proyectos completados en los últimos tres años (para la solvencia por servicios similares).
+  question: >-
+    ¿Qué tipos de proyecto ha completado su empresa en los últimos tres años? Para cada uno, indique
+    el tipo de trabajo, si el cliente era público o privado, el importe anual aproximado sin IVA y
+    el año.
+  schema:
+    type: object
+    properties:
+      projects:
+        type: array
+        description: los proyectos de los últimos tres años, con tipo, cliente, importe anual y año
+        items:
+          type: object
+          properties:
+            type: {type: string, description: el tipo de trabajo}
+            client: {type: string, enum: [public, private], description: si el cliente era público o privado}
+            annual_eur: {type: number, description: el importe anual sin IVA}
+            year: {type: integer, description: el año}
+          required: [type, client, annual_eur, year]
+      extra: {type: object}
+    required: [projects]
+
+commercial.terms:
+  kind: preference
+  description: Condiciones comerciales por debajo de las cuales la empresa no quiere licitar.
+  question: >-
+    ¿Cuál es la tarifa por hora mínima a la que su empresa está dispuesta a trabajar, y el importe
+    del contrato más pequeño que le interesa? ¿Iría en UTE o subcontrataría parte de un contrato?
+  schema:
+    type: object
+    properties:
+      min_hourly_rate_eur:
+        type: number
+        description: la tarifa mínima por hora, sin IVA
+      min_contract_eur:
+        type: number
+        description: el importe del contrato más pequeño que le interesa, sin IVA
+      joint_bids:
+        type: boolean
+        description: si iría en UTE o subcontrataría parte de un contrato
+      extra: {type: object}
+    required: [min_hourly_rate_eur, min_contract_eur]

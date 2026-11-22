@@ -90,3 +90,25 @@ def test_ingest_during_maintenance_says_so_and_stores_nothing(
     assert main(["ingest", "--today", "2026-11-18"], client=client, cfg=cfg) == 1
     assert "may be down for maintenance" in capsys.readouterr().out
     assert not cfg.placsp.cache_dir.exists() or not any(cfg.placsp.cache_dir.iterdir())
+
+
+def test_questions_lists_the_queue_and_what_is_known(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from licita.answers import open_question
+    from licita.knowledge import KnowledgeStore
+
+    cfg = _cfg(tmp_path)
+    assert main(["questions"], cfg=cfg) == 0  # first run: taxonomy + onboarding seeded
+    out = capsys.readouterr().out
+    assert "no open questions" in out
+    assert "2 facts known" in out and "tech.stack (incomplete)" in out
+    ks = KnowledgeStore(cfg.placsp.db_path)
+    open_question(ks, cfg.knowledge.company_id, "delivery.onsite", "20957352")
+    open_question(ks, cfg.knowledge.company_id, "delivery.onsite", "20913966")
+    ks.close()
+    assert main(["questions"], cfg=cfg) == 0
+    out = capsys.readouterr().out
+    assert "#1 [open] delivery.onsite · 2 pliego(s)" in out
+    assert "¿En qué provincias" in out
+    assert "2 facts known" in out  # the seed was not loaded twice

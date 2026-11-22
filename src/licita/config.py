@@ -71,10 +71,20 @@ class AnalysisConfig(_Strict):
     # output token caps: on the first real run 7 of 48 calls hit 1,500 / 1,000 and lost their
     # tool call (FAILURES.md, 2026-11-20); a cut call is reported as "truncated", never guessed
     extraction_max_tokens: int = Field(default=4096, ge=256)
-    decision_max_tokens: int = Field(default=2048, ge=256)
+    # 2,048 cut a decision that wrote a page of reasoning (20571167, 22 Nov): 4,096 + a short reason
+    decision_max_tokens: int = Field(default=4096, ge=256)
     # PLACEHOLDER until the evals: the confidence at which auto-accepted decisions reach >= 95%
     # precision (CLAUDE.md: the threshold comes from the evals, never by eye)
     cascade_threshold: float = Field(default=0.9, ge=0, le=1)
+
+
+class KnowledgeConfig(_Strict):
+    """What Licita learns about the company as tenders are resolved (ADR-0004)."""
+
+    company_id: str = "dades-i-codi"
+    taxonomy_path: Path = Path("data/company/taxonomy.yaml")
+    # company answers that still leave something missing before the fact is stored incomplete
+    max_followups: int = Field(default=3, ge=0)
 
 
 class AppConfig(_Strict):
@@ -82,6 +92,7 @@ class AppConfig(_Strict):
     placsp: PlacspConfig = PlacspConfig()
     rules: RulesConfig = RulesConfig()
     analysis: AnalysisConfig = AnalysisConfig()
+    knowledge: KnowledgeConfig = KnowledgeConfig()
 
 
 def load_config(path: Path = Path("config/local.yaml")) -> AppConfig:

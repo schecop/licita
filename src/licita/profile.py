@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict
@@ -39,6 +40,8 @@ class CompanyProfile(_Strict):
     regions: list[str]
     solvency: Solvency
     languages: list[str]
+    # onboarding seed of the company knowledge (ADR-0004): fact key -> value, loaded once
+    knowledge: dict[str, dict[str, Any]] = {}
 
 
 def load_profile(path: Path = Path("data/company/profile.yaml")) -> CompanyProfile:

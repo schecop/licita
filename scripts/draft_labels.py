@@ -36,6 +36,7 @@ FIELDS = {
     "classification": "solvency",
     "contract_object": "scope",
     "required_staff": "scope",
+    "execution_place": "scope",
     "budget_eur": "economics",
     "estimated_value_eur": "economics",
     "max_duration_months": "economics",

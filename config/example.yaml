@@ -17,6 +17,12 @@ llm:
     model: claude-haiku-5-5
     usd_per_mtok_in: "0.10"
     usd_per_mtok_out: "0.50"
+  fact_extraction:  # a company's free-text answer -> a value for the fact's schema (ADR-0004);
+                    # short inputs, so the cheapest model reliable at tool calls
+    provider: anthropic
+    model: claude-haiku-5-5
+    usd_per_mtok_in: "0.10"
+    usd_per_mtok_out: "0.50"
   coach:         # edits the extraction prompt from eval failures (2nd pass of the coach)
     provider: anthropic
     model: claude-sonnet-5-5
@@ -33,3 +39,8 @@ placsp:
 rules:
   profile_path: data/company/profile.yaml
   min_days_to_deadline: 5       # fewer days left than this: no time to prepare a bid
+
+knowledge:                      # what Licita learns about the company (ADR-0004)
+  company_id: dades-i-codi
+  taxonomy_path: data/company/taxonomy.yaml
+  max_followups: 3              # incomplete answers before the fact is stored as incomplete
