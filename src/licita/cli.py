@@ -7,9 +7,10 @@ import asyncio
 import io
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
+from typing import Any
 
 import httpx
 
@@ -156,6 +157,71 @@ def _knowledge(cfg: AppConfig, profile: CompanyProfile) -> KnowledgeStore:
     return ks
 
 
+def _build_deps(
+    cfg: AppConfig, now: datetime
+) -> tuple[Deps, dict[str, Metered], KnowledgeStore, list[Call]]:
+    """The graph's dependencies with the models in config, metered, and the company knowledge."""
+    calls: list[Call] = []
+    roles = {}
+    for role in ("extraction", "decision"):
+        choice = cfg.llm[role]
+        roles[role] = Metered(
+            LazyLLM(choice), role, choice.usd_per_mtok_in, choice.usd_per_mtok_out, calls
+        )
+    profile = load_profile(cfg.rules.profile_path)
+    ks = _knowledge(cfg, profile)
+    deps = Deps(
+        cfg,
+        profile,
+        roles["extraction"],
+        roles["decision"],
+        HashingEmbedder(),
+        now,
+        extraction_mode=cfg.llm["extraction"].structured_output,
+        decision_mode=cfg.llm["decision"].structured_output,
+        calls=calls,
+        facts=ks.facts(cfg.knowledge.company_id),
+        catalogue=ks.fact_keys(),
+    )
+    return deps, roles, ks, calls
+
+
+async def live_stream(cfg: AppConfig, entry: str) -> AsyncIterator[tuple[str, Any]]:
+    """`licita analyse` for the API (LICITA_LIVE=1): ("node", summary) per finished node, then
+    ("done", outcome); the analysis is saved and questions opened as on the command line."""
+    store = Store(cfg.placsp.db_path)
+    try:
+        tender = store.get(entry)
+    finally:
+        store.close()
+    if tender is None:
+        yield "error", {"message": f"no tender {entry} in the store"}
+        return
+    now = datetime.now(MADRID)
+    deps, roles, ks, calls = _build_deps(cfg, now)
+    number = tender.entry_id.rsplit("/", 1)[-1]
+    try:
+        async for item in stream(deps, tender):
+            if isinstance(item, Event):
+                yield "node", {"node": item.node, **item.summary}
+            else:
+                data = record(item)
+                ANALYSES.mkdir(parents=True, exist_ok=True)
+                (ANALYSES / f"{number}.json").write_text(
+                    json.dumps(data, ensure_ascii=False, indent=1, default=str), "utf-8"
+                )
+                o = item.outcome
+                ks.record_decision(f"{number}@{now.isoformat()}", list(o.facts_used))
+                for need in o.needs_info:
+                    open_question(ks, cfg.knowledge.company_id, need.key, number)
+                yield "done", data["outcome"]
+    finally:
+        for m in roles.values():
+            await m.aclose()
+        ks.close()
+        budget.record(calls, run_id=f"api-analyse-{number}")
+
+
 def _analyse(cfg: AppConfig, entry: str, now: datetime) -> int:
     """One tender through the graph with the models in config. Paid calls happen only if the
     tender passes the rules and has documents in `analysis.pliegos_dir`; the estimate is printed
@@ -168,34 +234,13 @@ def _analyse(cfg: AppConfig, entry: str, now: datetime) -> int:
     if tender is None:
         print(f"no tender {entry} in the store (run `licita ingest`)")
         return 1
-    calls: list[Call] = []
-    roles = {}
-    for role in ("extraction", "decision"):
-        choice = cfg.llm[role]
-        roles[role] = Metered(
-            LazyLLM(choice), role, choice.usd_per_mtok_in, choice.usd_per_mtok_out, calls
-        )
+    deps, roles, ks, calls = _build_deps(cfg, now)
+    company = cfg.knowledge.company_id
     prices = {r: m.prices for r, m in roles.items()}
     print(budget.check(budget.estimate(1, prices)))
     print(tender.title[:90])
     print(tender.buyer or "")
     print("warning: embeddings = hashing (bag of words) until the retrieval comparison picks one")
-    profile = load_profile(cfg.rules.profile_path)
-    company = cfg.knowledge.company_id
-    ks = _knowledge(cfg, profile)
-    deps = Deps(
-        cfg,
-        profile,
-        roles["extraction"],
-        roles["decision"],
-        HashingEmbedder(),
-        now,
-        extraction_mode=cfg.llm["extraction"].structured_output,
-        decision_mode=cfg.llm["decision"].structured_output,
-        calls=calls,
-        facts=ks.facts(company),
-        catalogue=ks.fact_keys(),
-    )
     number = tender.entry_id.rsplit("/", 1)[-1]
     exporter = LangfuseExporter.from_env()
     trace = Trace("tender", tender_id=tender.entry_id) if exporter else None
