@@ -142,3 +142,10 @@ def test_alternatives_and_cumulative_criteria(head: FeedPage) -> None:
     # cumulative: one computable fail fails; anything open keeps a pass open
     assert _economic(head, False, big, _c("other"))[0] == "fail"
     assert _economic(head, False, _c("turnover", 90000), _c("other"))[0] == "open"
+
+
+def test_a_bare_value_instead_of_an_object_is_uncited_not_a_crash() -> None:
+    # 20913966, 22 Nov: the model sent "budget_eur": "88838.89" and the graph crashed
+    r = check_field("budget_eur", "88838.89", CHUNKS)
+    assert (r.value, r.check, r.citation) == ("88838.89", "uncited", None)
+    assert check_field("certifications", [], CHUNKS).check == "not_found"

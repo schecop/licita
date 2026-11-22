@@ -63,10 +63,12 @@ def _empty(value: Any) -> bool:
     return value is None or value == []
 
 
-def check_field(
-    name: str, raw: Mapping[str, Any] | None, chunks: Mapping[str, Chunk]
-) -> FieldResult:
+def check_field(name: str, raw: Any, chunks: Mapping[str, Chunk]) -> FieldResult:
     raw = raw or {}
+    # a model sometimes sends the bare value ("budget_eur": "88838.89") instead of
+    # {value, chunk_id, quote}: a value with no citation, so uncited, never a crash (FAILURES.md)
+    if not isinstance(raw, Mapping):
+        raw = {"value": raw}
     value, chunk_id, quote = raw.get("value"), raw.get("chunk_id"), raw.get("quote")
     # the request shows ids as "[PCAP:p6:1]"; models sometimes copy the brackets
     if isinstance(chunk_id, str):
