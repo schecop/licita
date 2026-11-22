@@ -343,6 +343,8 @@ def main(
         help="labels to score (default dev; the coach never reads heldout)",
     )
     sub.add_parser("questions", help="what Licita needs to know about the company")
+    coach = sub.add_parser("coach", help="improve the extraction prompt on dev, measure on heldout")
+    coach.add_argument("--run", action="store_true", help="run it (default: plan and cost only)")
     reply = sub.add_parser("answer", help="answer a question as the company")
     reply.add_argument("question", type=int, help="question number (see `licita questions`)")
     reply.add_argument("text", help="the answer, in your own words")
@@ -364,6 +366,10 @@ def main(
         return _audit_feed(cfg, args.pages)
     if args.command == "eval":
         return run_eval(cfg, None if args.split == "all" else args.split)
+    if args.command == "coach":
+        from licita.coach.cli import coach_cli
+
+        return coach_cli(cfg, args.run)
     if args.command == "questions":
         return _questions(cfg)
     if args.command == "answer":

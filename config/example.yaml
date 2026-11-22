@@ -44,3 +44,12 @@ knowledge:                      # what Licita learns about the company (ADR-0004
   company_id: dades-i-codi
   taxonomy_path: data/company/taxonomy.yaml
   max_followups: 3              # incomplete answers before the fact is stored as incomplete
+
+coach:                          # the coach's run (licita.coach). Fixed by Pablo on 22 Nov before the
+  iterations: 5                 # first run (coach Sonnet 5.5); the keep rule never changes during a run
+  repeats: 3                    # measurements per prompt, for the noise
+  min_gain: 0.03                # keep an edit only if dev accuracy rises >= 3 points...
+  z: 1.0                        # ...and gain - z * standard error > 0 (above the noise)...
+  max_field_drop: 0.05          # ...and no field loses more than 5 points
+  max_usd: 2.0                  # the run stops once this much is spent
+  seed: 7                       # bootstrap of the heldout interval

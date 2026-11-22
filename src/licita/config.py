@@ -87,12 +87,26 @@ class KnowledgeConfig(_Strict):
     max_followups: int = Field(default=3, ge=0)
 
 
+class CoachConfig(_Strict):
+    """The coach's run (licita.coach). Fixed by Pablo on 22 Nov before the first run: the keep
+    rule is set before a run and never changed during it."""
+
+    iterations: int = Field(default=5, ge=1)
+    repeats: int = Field(default=3, ge=1)  # per measurement: the noise estimate
+    min_gain: float = Field(default=0.03, ge=0)  # absolute accuracy on dev (0.03 = 3 points)
+    z: float = Field(default=1.0, ge=0)  # gain - z * standard error must stay above 0
+    max_field_drop: float = Field(default=0.05, ge=0)  # no field may lose more than this
+    max_usd: float = Field(default=2.0, gt=0)  # the run stops once this much is spent
+    seed: int = 7  # the bootstrap of the heldout interval
+
+
 class AppConfig(_Strict):
     llm: dict[str, ModelChoice]
     placsp: PlacspConfig = PlacspConfig()
     rules: RulesConfig = RulesConfig()
     analysis: AnalysisConfig = AnalysisConfig()
     knowledge: KnowledgeConfig = KnowledgeConfig()
+    coach: CoachConfig = CoachConfig()
 
 
 def load_config(path: Path = Path("config/local.yaml")) -> AppConfig:
