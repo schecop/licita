@@ -195,14 +195,20 @@ def _request(fk: FactKey, known: dict[str, Any], turns: Sequence[tuple[str, str]
     )
 
 
+class ReadingFailed(RuntimeError):
+    """The model could not read the answer (cut, no tool call, broken arguments). Licita's
+    failure, not the company's: nothing is stored and no follow-up is spent."""
+
+
 async def read_answer(
     llm: LLMClient,
     system: str,
     fk: FactKey,
     known: dict[str, Any],
     turns: Sequence[tuple[str, str]],
+    max_tokens: int = 4096,
 ) -> dict[str, Any]:
-    """The model's reading of the conversation; {} if it gave nothing usable."""
+    """The model's reading of the conversation ({} = it read nothing stated in it)."""
     response = await llm.complete(
         system=system,
         messages=[UserMessage(_request(fk, known, turns))],
@@ -211,11 +217,13 @@ async def read_answer(
                 TOOL, f"Registra lo que sabemos de {fk.key}.", without_required(fk.json_schema)
             )
         ],
-        max_tokens=1024,
+        max_tokens=max_tokens,
     )
     call = next((c for c in response.tool_calls if c.name == TOOL), None)
-    if response.stop == "max_tokens" or call is None or call.bad_arguments:
-        return {}
+    if response.stop == "max_tokens":
+        raise ReadingFailed(f"the reading was cut at {max_tokens} tokens")
+    if call is None or call.bad_arguments:
+        raise ReadingFailed("the model returned no usable reading")
     return dict(call.arguments)
 
 
@@ -228,7 +236,9 @@ async def answer(
     answered_by: str,
     max_followups: int = 3,
     system: str | None = None,
+    max_tokens: int = 4096,
 ) -> Outcome:
+    """Raises ReadingFailed, before storing anything, if the model could not read the answer."""
     q = ks.question(question_id)
     if q is None or q.status not in ("open", "followup"):
         raise ValueError(f"question {question_id} is not open")
@@ -240,7 +250,7 @@ async def answer(
         if t.role == "company" and t.extracted:
             known = {**known, **t.extracted}
     turns = [(t.role, t.text) for t in previous] + [("company", text)]
-    read = await read_answer(llm, system or PROMPT.read_text("utf-8"), fk, known, turns)
+    read = await read_answer(llm, system or PROMPT.read_text("utf-8"), fk, known, turns, max_tokens)
     value = {**known, **read}
     missing = missing_fields(fk.json_schema, value)
     ks.add_turn(question_id, "company", text, extracted=value, missing=missing)

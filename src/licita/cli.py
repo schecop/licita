@@ -14,7 +14,15 @@ from pathlib import Path
 import httpx
 
 from licita import budget
-from licita.answers import FollowUp, Saved, answer, load_taxonomy, open_question, seed_facts
+from licita.answers import (
+    FollowUp,
+    ReadingFailed,
+    Saved,
+    answer,
+    load_taxonomy,
+    open_question,
+    seed_facts,
+)
 from licita.config import AppConfig, load_config
 from licita.env import MissingSecretError, load_env
 from licita.evals.run import run_eval
@@ -286,6 +294,10 @@ def _answer(cfg: AppConfig, question_id: int, text: str, by: str) -> int:
 
     try:
         return asyncio.run(run())
+    except ReadingFailed as e:
+        print(f"Licita no pudo leer la respuesta ({e}). No se ha guardado ni cuenta como intento:")
+        print(f'vuelve a enviarla con licita answer {question_id} "..."')
+        return 1
     except (MissingSecretError, ValueError) as e:
         print(f"error: {e}")
         return 1

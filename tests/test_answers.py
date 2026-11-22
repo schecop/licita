@@ -12,6 +12,7 @@ import pytest
 from licita.answers import (
     FollowUp,
     Incomplete,
+    ReadingFailed,
     Saved,
     answer,
     load_taxonomy,
@@ -148,13 +149,31 @@ def test_after_the_last_follow_up_the_fact_is_stored_incomplete_for_a_person(
         _answer(ks, llm, qid, "otra más")
 
 
-def test_a_cut_or_empty_reading_is_a_follow_up_not_a_fact(ks: KnowledgeStore) -> None:
+@pytest.mark.parametrize(
+    "reply",
+    [
+        LLMResponse(AssistantMessage("", provider="scripted"), stop="max_tokens"),
+        LLMResponse(AssistantMessage("no sé", provider="scripted"), stop="end"),  # no tool call
+    ],
+)
+def test_a_failed_reading_stores_nothing_and_spends_no_follow_up(
+    ks: KnowledgeStore, reply: LLMResponse
+) -> None:
+    # 22 Nov: a reading cut at 1,024 tokens was stored as the company's answer, cost it one of
+    # its follow-ups and asked it back for everything it had just said
     qid = open_question(ks, CO, "commercial.terms", "20957910")
-    cut = LLMResponse(AssistantMessage("", provider="scripted"), stop="max_tokens")
-    out = _answer(ks, ScriptedLLM([cut]), qid, "Depende del proyecto.")
+    with pytest.raises(ReadingFailed):
+        _answer(ks, ScriptedLLM([reply]), qid, "Nunca por debajo de 45 € la hora.")
+    assert len(ks.turns(qid)) == 1 and ks.followups(qid) == 0
+    assert ks.question(qid).status == "open"  # type: ignore[union-attr]
+    assert ks.fact(CO, "commercial.terms") is None
+
+
+def test_a_reading_with_nothing_stated_is_a_follow_up(ks: KnowledgeStore) -> None:
+    qid = open_question(ks, CO, "commercial.terms", "20957910")
+    out = _answer(ks, ScriptedLLM([call("record_fact")]), qid, "Depende del proyecto.")
     assert isinstance(out, FollowUp)
     assert out.missing == ["min_contract_eur", "min_hourly_rate_eur"]
-    assert ks.fact(CO, "commercial.terms") is None
 
 
 def test_onboarding_never_overwrites_what_was_learned_later(ks: KnowledgeStore) -> None:

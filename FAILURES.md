@@ -4,7 +4,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 
 **Classes:** ingestion · PDF parsing · retrieval · extraction · rules · model · labels · front
 
-**Summary by class:** ingestion 3 · rules 3 · PDF parsing 2 · extraction 4 · model 3 · labels 1
+**Summary by class:** ingestion 3 · rules 3 · PDF parsing 2 · extraction 4 · model 4 · labels 1
 
 <!-- Template:
 ## YYYY-MM-DD · <short title>
@@ -15,11 +15,18 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Regression test / eval case:**
 -->
 
+## 2026-11-22 · A cut reading of a company answer was charged to the company
+- **Symptom:** answering the track-record question with six projects, Licita asked back for "los proyectos de los últimos tres años" as if nothing had been said.
+- **Found by:** first real answer through `licita answer` (the simulated company).
+- **Root cause (model):** the reading call had `max_tokens=1024` and six projects took 831-1,024+; the cut reading came back as `{}`, was stored as the company's turn with everything missing, and spent one of its three follow-ups.
+- **Fix:** a failed reading (cut, no tool call, broken arguments) raises `ReadingFailed` before anything is stored: no turn, no follow-up spent, the question stays as it was, and the CLI says it was Licita's failure. Cap raised to 4,096. The two bogus turns were removed from the local database; the same answer then got a follow-up for exactly the one amount missing.
+- **Regression test / eval case:** `test_a_failed_reading_stores_nothing_and_spends_no_follow_up` (cut and no tool call), `test_a_reading_with_nothing_stated_is_a_follow_up` (tests/test_answers.py).
+
 ## 2026-11-22 · The decision cannot see an on-site requirement: no field holds it
 - **Symptom:** San Fulgencio (desktop support) needs someone on site within half an hour of a call and visits every 1-3 working days (PCAP p1-2). With `needs_info` available, the real model asked only for the company's track record, never for where it can work on site.
 - **Found by:** the first real run of `needs_info` on the 4 tenders where labelling had to guess.
 - **Root cause (extraction):** the decision reads the extracted fields and their cited chunks only. No field asks for the place of execution or presence required, so the clause never reaches the decision. Labelling found the same clause decisive in two tenders (San Fulgencio, Policía: full time on the Police premises in Madrid).
-- **Fix:** pending (Pablo): a field in the `scope` group for place of execution and presence (where, how often, response time), labelled on the 9.
+- **Fix:** `execution_place` in the `scope` group (Pablo, 22 Nov), labelled on the 9. After the company answered, San Fulgencio and Funerarias became correct no-gos; Policía is still a wrong go (0.50, to review) because the field picked a generic clause from the PCAP instead of PPT p20: an extraction error, for the coach.
 - **Regression test / eval case:** 20957352 (gold no-go, deciding clause PCAP p2), 20913966.
 
 ## 2026-11-22 · A decision cut at max_tokens by its own reasoning
