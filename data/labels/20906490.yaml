@@ -51,7 +51,9 @@ fields:
     confidence: high
     model_check: not_found
   classification:
-    value: null
+    value:
+      status: alternative
+      value: Grupo L, Subgrupo 03, Categoría 2
     where:
       doc: PCAP
       page: 12
@@ -82,12 +84,17 @@ fields:
       convention.
     model_check: verified
   execution_place:
-    value: null
-    where: absent
+    value: En parte presencial en las empresas encuestadas (visitas de agentes entrevistadores); el resto
+      a distancia (Internet, correo, teléfono).
+    where:
+      doc: PPT
+      page: 5
+      quote: Los agentes entrevistadores visitarán todas las empresas que lo soliciten
     checked: corrected
     confidence: high
-    note: New field (22 Nov). Not stated.
-    model_check: not_found
+    note: New field (22 Nov). Was null ("not stated"); the model found the field visits on PPT p5 (23
+      Nov), and field work at the respondents' premises is a place requirement.
+    model_check: verified
   budget_eur:
     value: 214800
     where:
@@ -107,15 +114,13 @@ fields:
     confidence: high
     model_check: verified
   max_duration_months:
-    value: 12
-    where:
-      doc: PCAP
-      page: 34
-      quote: La entrega de la información completa se ha de realizar antes del 30 de noviembre de 2027
+    value: null
+    where: absent
     checked: corrected
-    confidence: low
-    note: 'No duration in months: from formalisation (tramitación anticipada for 2027) to delivery by
-      30 Nov 2027, about 12; no extension (2.4.4).'
+    confidence: high
+    note: 'No duration in months, only an end date: from formalisation (tramitación anticipada for 2027)
+      to delivery by 30 Nov 2027 (PCAP p34), no extension (2.4.4). Was 12, computed by us from a
+      formalisation date nobody knows; null by the rule agreed on 23 Nov (a date is not months).'
     model_check: explicit_none
 notes: 'Decision no_go: survey field work for the Ministry of Labour''s annual labour survey, 10,000 questionnaires
   to businesses collected by web and post, recorded and cleaned, with repeated contacts with respondents

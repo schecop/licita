@@ -3,9 +3,10 @@
 Only fields whose quote was verified can produce a code no-go (a no-go must cite its clause).
 Each check answers pass, fail or open; "open" goes to the decision model with the field.
 
-Solvency comes as the pliego states it (ADR-0003): a list of criteria, each of a kind, with a fixed
-amount, an amount relative to the contract, or no amount, and whether any one of them is enough
-("o bien ...") or all are required. The first nine real pliegos used all of these: "≥ 90.000
+Solvency comes as the pliego states it (ADR-0003): requirements, all mandatory, each with the
+alternatives the bidder may choose from ("o bien ..."), every criterion of a kind, with a fixed
+amount, an amount relative to the contract, or no amount (`licita.extract.solvency` reads it,
+old flat analyses included). The first nine real pliegos used all of these: "≥ 90.000
 euros", "1,5 veces el valor anual medio", "igual o superior al valor estimado", a professional
 liability insurance of 75.000 €, a positive net worth, a list of works with no amount.
 
@@ -15,16 +16,16 @@ liability insurance of 75.000 €, a positive net worth, a list of works with no
 - Economic: turnover, insurance and net worth are compared with the profile; anything else is
   open. Technical: similar services fail only if even the company's 3-year total is below the
   amount (an annual amount in the best year may still be met); every other kind is open.
-- Cumulative criteria: one computable fail fails; all computable passes and nothing open, pass.
-  Alternatives ("o bien"): one computable pass passes; fail only if every one is computable and
-  fails. A false code no-go is the worst error here, so anything unclear is open.
+- Within a requirement, alternatives: one computable pass passes; fail only if every one is
+  computable and fails. Across requirements: one fail fails; all pass, pass; else open. A false
+  code no-go is the worst error here, so anything unclear is open.
 - ENS (Esquema Nacional de Seguridad) is compared by category, BÁSICA < MEDIA < ALTA, against the
   profile's `ens_level`; open if the pliego names no category. It is checked before the number
   match, because "ENS (RD 311/2022)" carries a number that is not a certification's.
 - Other certifications with a number (ISO 9001, ISO/IEC 27001) are matched by that number; without
   one they are open.
-- Classification required: open. For services it is usually an alternative to solvency, and
-  whether it is here is wording, not a number.
+- Classification: only `required` is a requirement (open, since the company has none); the
+  extraction tells it from `alternative`, the usual case for services (23 Nov).
 
 `unestablished` is the other half: every pliego states (or explicitly waives) its economic and
 technical solvency, so if either did not come out usable (not found, uncited, a quote that did
@@ -41,6 +42,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 
 from licita.extract.citations import Citation, FieldResult
+from licita.extract.solvency import classification_status, classification_text, requirements_of
 from licita.placsp.feed import Tender
 from licita.profile import CompanyProfile, Solvency
 from licita.retrieval.text import fold
@@ -145,14 +147,14 @@ def _solvency(
     name = f"{group}_solvency"
     if f.check == "explicit_none":
         return Requirement(name, "pass", "the pliego requires none", f.citation)
-    value = f.value if isinstance(f.value, Mapping) else {}
-    criteria = [c for c in value.get("criteria") or [] if isinstance(c, Mapping)]
-    any_of = bool(value.get("any_of"))
-    results = [_criterion(group, c, s, tender, months) for c in criteria]
-    verdict = _combine([v for v, _ in results], any_of)
-    joiner = " OR " if any_of else "; "
-    reason = joiner.join(f"{r} [{v}]" for v, r in results) or "no criteria listed"
-    return Requirement(name, verdict, reason, f.citation)
+    verdicts, reasons = [], []
+    for alternatives in requirements_of(f.value):
+        results = [_criterion(group, c, s, tender, months) for c in alternatives]
+        verdicts.append(_combine([v for v, _ in results], any_of=True))
+        text = " OR ".join(f"{r} [{v}]" for v, r in results)
+        reasons.append(f"({text})" if len(results) > 1 else text)
+    verdict = _combine(verdicts, any_of=False)
+    return Requirement(name, verdict, "; ".join(reasons) or "no criteria listed", f.citation)
 
 
 def _numbers(cert: str) -> set[str]:
@@ -213,14 +215,20 @@ def check_requirements(
             else:
                 out.append(Requirement(name, "fail", f"requires {cert}: not held", certs.citation))
 
-    classification = fields.get("classification")
-    if classification and classification.check == "verified" and s.classification is None:
+    # only a required classification is a requirement: one accepted instead of solvency is not
+    c = fields.get("classification")
+    if (
+        c
+        and c.check == "verified"
+        and classification_status(c.value) == "required"
+        and s.classification is None
+    ):
         out.append(
             Requirement(
                 "classification",
                 "open",
-                f"asks classification {classification.value}; company has none",
-                classification.citation,
+                f"asks classification {classification_text(c.value)}; company has none",
+                c.citation,
             )
         )
     return out

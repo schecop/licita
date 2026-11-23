@@ -63,6 +63,29 @@ def test_value_rules_per_field() -> None:
     pred = _solv(_c("insurance", 75000), _c("turnover", 90000), any_of=True)
     assert v("economic_solvency", alternatives, pred, "verified")  # order does not matter
     assert not v("economic_solvency", alternatives, {**pred, "any_of": False}, "verified")
+    # requirements with alternatives: the old flat shape reads the same
+    req = _gold(
+        {"requirements": [{"alternatives": [_c("turnover", 90000), _c("insurance", 75000)]}]}
+    )
+    assert v("economic_solvency", req, pred, "verified")
+    grouped = _gold(
+        {
+            "requirements": [
+                {"alternatives": [_c("turnover", 837000, 1.5, "annual_value"), _c("other")]},
+                {"alternatives": [_c("insurance", 600000, 1, "estimated_value")]},
+            ]
+        }
+    )
+    pred_grouped = {
+        "requirements": [
+            {"alternatives": [_c("insurance", x=1, base="estimated_value")]},  # the formula
+            {"alternatives": [_c("other"), _c("turnover", 837000)]},
+        ]
+    }
+    assert v("economic_solvency", grouped, pred_grouped, "verified")
+    # all three as alternatives of one requirement is not the same thing
+    flat = _solv(_c("turnover", 837000), _c("other"), _c("insurance", 600000), any_of=True)
+    assert not v("economic_solvency", grouped, flat, "verified")
     # certifications: by number, ENS by category
     gold_certs = _gold(["ISO/IEC 27001", "ENS categoría MEDIA"])
     assert v(
@@ -72,6 +95,28 @@ def test_value_rules_per_field() -> None:
         "verified",
     )
     assert not v("certifications", gold_certs, ["ISO 27001"], "verified")
+    # a name without a number: what the model adds in brackets does not count (20958054)
+    fiware = _gold(["FIWARE-Ready"])
+    assert v(
+        "certifications", fiware, ["FIWARE-Ready (otorgada por la FIWARE Foundation)"], "verified"
+    )
+    # ...nor a leading "certificado de" (20967453)
+    assert v(
+        "certifications", _gold(["Certificado de partner de IBM"]), ["Partner de IBM"], "verified"
+    )
+    # a means listed twice is one means (20957685: the same turnover as two alternatives)
+    turnover = _c("turnover", x=1, base="estimated_value")
+    once = _gold({"requirements": [{"alternatives": [turnover]}]})
+    twice = {"requirements": [{"alternatives": [turnover, turnover]}, {"alternatives": [turnover]}]}
+    assert v("economic_solvency", once, twice, "verified")
+    # classification: required or not; one offered instead of solvency is not required
+    alt = {"status": "alternative", "value": "Grupo L, Subgrupo 03, Categoría 2"}
+    assert v("classification", _gold(None, waived=True), alt, "verified")
+    assert v("classification", _gold(alt), {"status": "not_required", "value": None}, "verified")
+    assert not v("classification", _gold(alt), {**alt, "status": "required"}, "verified")
+    required = _gold({"status": "required", "value": "Grupo V"})
+    assert v("classification", required, "Grupo V subgrupo 2", "verified")
+    assert not v("classification", required, None, "not_found")
     # absent or waived: right unless the model reports a cited requirement
     assert v("classification", _gold(None, page=None), None, "not_found")
     assert v("classification", _gold(None, waived=True), None, "explicit_none")

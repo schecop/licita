@@ -85,6 +85,33 @@ How Licita got better, one question at a time: the hypothesis, the test, the num
 - **20906490:** the amount was read right, the quote failed: a vertical e-signature stamp in the left margin was merged into the clause's lines by sorted text extraction. It was on 421 of 1,616 pages (14 documents). Fix: read each page clipped to its body, leaving out rotated text in a 12% band at the left or right edge. Every labelled quote still matches the cleaned text.
 - **Expected:** fewer `bad_quote` checks wherever stamped pages hold a cited clause. To measure: analyse the 20 tenders again (~$0.15) and `licita eval`.
 
+## E13 · Are the remaining misreadings the model, or the fields' definitions? (23 Nov)
+- **Question (Pablo):** why are fields still misread: chunking or retrieval? `licita eval`: of 27 wrong fields, 3 retrieval, 16 reading, 8 invented. Retrieval and chunking can move at most 3.
+- **Five cases read in the PDFs:** in four the model read the clause right and the field's definition failed it. A classification offered "en sustitución de la solvencia" read as required (20906490). A degree asked as one of two means of technical solvency also reported as required staff (20957352): two fields claimed it. "Alguno o algunos" of turnover and a bank report, plus a mandatory insurance (20957105): a flat any_of cannot say "(A or B) and C"; the 600.000 € was in another section the clause pointed to. A partner level and a product catalogue required "de forma acumulativa", with the label and the model splitting them differently (20957685). One real misreading: "No se prevé" prórroga read as "no maximum duration" (20906490, whose label was itself a guess).
+- **Change (boundaries agreed with Pablo):** each requirement in one field only; "null with a quote" only when the pliego declares there is none. Classification `{status: required | alternative | not_required}`, only `required` a requirement. Solvency as requirements, all mandatory, each with its alternatives, and a short `text` per criterion (`licita.extract.solvency` reads the old flat shape too). Required staff excludes degrees asked as solvency, budget-only profiles and a bare "responsable del contrato"; certifications are the company's (partner levels included), not the product's (→ technical `other`) nor the staff's (→ required staff). Max duration: no extension means the initial term; an end date is not months. A remote or contractor-premises place is a value.
+- **Labels changed** (8 fields in 6 tenders; Pablo's go): 20906490 duration 12 → null and classification alternative; 20967453 classification alternative; 20957310 place → remote; 20957685 partner level moved from technical solvency to certifications; 20957105 economic solvency as two requirements, the insurance with its formula and its figure (either scores); 20957998 staff → null (budget-only profiles). The scorer: solvency compared as requirements, certifications without what the model adds in brackets, classification by required or not.
+- **Effect of measuring better alone** (saved analyses, $0): wrong fields 27 → 24, decisions 95% unchanged.
+- **Hypothesis:** with the new definitions, the 8 wrong fields they target (classification ×2, staff ×4, 20957685 certifications, 20957105 economic) and the stamp-fixed quote go right: ~24 → 12-14, what is left mostly secondary solvency criteria without an amount. To measure: the 20 analysed again (~$0.18), `licita eval`.
+- **First run, not a measure:** 6 of 20 solvency calls cut at 4,096 output tokens (FAILURES.md): decisions 60%. Limit raised to 8,192, the 6 run again: wrong fields 24 → 27, decisions 95% → 85%. 11 targeted fields fixed, 14 new errors, and 6 of those one pattern: **the nested shape made the model split one means into several requirements** (a `staff` per profile, an `other` per bullet, the same turnover twice; 20823692 went from 2 criteria to 7). Also two execution-phase insurances read as solvency, and "the pliego does not say where" written as a place.
+- **Second version:** one criterion per means of solvency (not per document, bullet or profile), staff once, no repeats, an insurance to be taken out for execution is not solvency, `text` at most 15 words; repeats dropped by code too (`requirements_of`); a place never "not stated"; the scorer ignores a leading "certificado de". Label 20906490 place: field visits at the respondents' premises (PPT p5), found by the model, the label had said "not stated".
+- **Result** (both scored with the same labels and scorer; baseline = the analyses before this experiment):
+
+| | baseline | v2 |
+|---|---|---|
+| wrong fields | 24 | **18** |
+| economic solvency wrong | 5 | 3 |
+| technical solvency wrong | 6 | 7 |
+| certifications wrong | 3 | 1 |
+| required staff wrong | 4 | 3 |
+| classification wrong | 2 | 0 |
+| decisions right | 19/20 | 17/20 |
+| cascade at its threshold | 0.50: 14 auto, 100%, 10% review | 0.70: 11 auto, 100%, 25% review |
+
+- **The three decisions that changed** (20934632 go, 20967809 no-go, 20957910 needs_info) are the decision model weighing the contract's object against the company at confidence 0.50-0.60, all routed to review before and after; none hinges on a field this experiment changed. One pass each: decision noise at low confidence, not measured here. The largest extraction output was 5,087 tokens (limit 8,192).
+- **Decision:** keep v2: the field errors it targeted fell by a quarter, and what remains is concentrated in technical solvency's secondary criteria (`staff` / `other` / `works_list` without an amount). Open: whether those 7 are model or label inconsistency (the labeller hesitated on the same boundaries), and decision variance across repeats.
+
 ## Next
-- Reading: explicit field status (found / not_required / not_found) against invented values, quote before value, strict tool schemas, solvency examples, and how much Haiku should think.
-- PDF parsing: drop rotated margin stamps before chunking.
+- Technical solvency's secondary criteria: check the 7 left against the PDFs (model or label?).
+- Decision variance: the same tender decided 3 times, to know what a 1-in-20 change means.
+- Reading: quote before value, strict tool schemas, and how much Haiku should think (it thinks ~2x the answer in tokens).
+- PDF parsing: a horizontal signature stamp at the page foot still reaches the text (20906490 p12).

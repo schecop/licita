@@ -90,12 +90,15 @@ fields:
     note: The personnel option in 8.1 is unticked and its table empty.
     model_check: not_found
   execution_place:
-    value: null
-    where: absent
+    value: En remoto (SaaS), desde la infraestructura y sistemas del adjudicatario; sin presencia exigida.
+    where:
+      doc: PPT
+      page: 19
+      quote: desde la infraestructura y sistemas de la empresa adjudicataria
     checked: corrected
     confidence: high
     note: New field (22 Nov). SaaS; the regions and provinces on p3 are SEITT's sites, no presence is
-      required.
+      required. Was null; "remote / the contractor's premises" is a value by the rule agreed on 23 Nov.
     model_check: verified
   budget_eur:
     value: 123600

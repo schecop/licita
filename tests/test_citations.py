@@ -144,6 +144,44 @@ def test_alternatives_and_cumulative_criteria(head: FeedPage) -> None:
     assert _economic(head, False, _c("turnover", 90000), _c("other"))[0] == "open"
 
 
+def _grouped(head: FeedPage, *requirements: list[dict[str, object]]) -> tuple[str, str]:
+    """Verdict and reason for solvency as requirements, each with its alternatives (23 Nov)."""
+    tender = next(t for t in head.tenders if "Opentext" in t.title)
+    value = {"requirements": [{"alternatives": alts} for alts in requirements]}
+    raw = {"value": value, "chunk_id": CID, "quote": "volumen anual de negocios"}
+    fields = {"economic_solvency": check_field("economic_solvency", raw, CHUNKS)}
+    [req] = check_requirements(fields, PROFILE, tender)
+    return req.verdict, req.reason
+
+
+def test_a_choice_of_means_plus_a_mandatory_one(head: FeedPage) -> None:
+    """20957105: "alguno o algunos" of turnover and a bank report, and "de forma obligatoria" an
+    insurance. The flat shape had to call it all-of or any-of; both were wrong."""
+    big, bank = _c("turnover", 2_000_000), _c("other")  # the company fails the turnover
+    # the choice is open (the bank report may be met), the insurance passes: open
+    verdict, reason = _grouped(head, [big, bank], [_c("insurance", 600_000)])
+    assert verdict == "open"
+    assert reason.startswith("(turnover") and " OR " in reason and "; insurance" in reason
+    # the mandatory insurance fails: the tender fails, whatever the choice
+    assert _grouped(head, [big, bank], [_c("insurance", 1_000_000)])[0] == "fail"
+    # a met alternative and a met mandatory means: pass
+    assert _grouped(head, [_c("turnover", 90000), bank], [_c("insurance", 75000)])[0] == "pass"
+
+
+def test_only_a_required_classification_is_a_requirement() -> None:
+    def reqs(value: object) -> list[str]:
+        raw = {"value": value, "chunk_id": CID, "quote": "volumen anual de negocios"}
+        fields = {"classification": check_field("classification", raw, CHUNKS)}
+        return [r.name for r in check_requirements(fields, PROFILE)]
+
+    group = "Grupo L, Subgrupo 03, Categoría 2"
+    # 20906490: offered "en sustitución de la solvencia", not asked for
+    assert reqs({"status": "alternative", "value": group}) == []
+    assert reqs({"status": "not_required", "value": None}) == []
+    assert reqs({"status": "required", "value": group}) == ["classification"]
+    assert reqs(group) == ["classification"]  # analyses saved before 23 Nov: a bare string
+
+
 def test_a_bare_value_instead_of_an_object_is_uncited_not_a_crash() -> None:
     # 20913966, 22 Nov: the model sent "budget_eur": "88838.89" and the graph crashed
     r = check_field("budget_eur", "88838.89", CHUNKS)

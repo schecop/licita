@@ -4,7 +4,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 
 **Classes:** ingestion · PDF parsing · retrieval · extraction · rules · model · labels · front
 
-**Summary by class:** ingestion 4 · rules 6 · PDF parsing 4 · extraction 6 · model 5 · labels 2
+**Summary by class:** ingestion 4 · rules 6 · PDF parsing 4 · extraction 7 · model 5 · labels 2
 
 <!-- Template:
 ## YYYY-MM-DD · <short title>
@@ -14,6 +14,13 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Fix:**
 - **Regression test / eval case:**
 -->
+
+## 2026-11-23 · A richer solvency schema cut 6 of 20 extractions at max_tokens
+- **Symptom:** after solvency became nested requirements with a `text` per criterion, decisions fell from 95% to 60%: 6 tenders ended in review "solvency not established (truncated)".
+- **Found by:** `licita eval` after re-analysing the 20 labelled tenders (docs/experiments.md, E13); `stop: max_tokens` in the saved calls.
+- **Root cause (extraction):** Haiku 5.5 thinks before the tool call and that thinking counts as output but is not kept: ~1,100 output tokens for ~760 characters of answer even before. The nested schema raised the solvency call from at most ~2,950 to over 4,096 (`extraction_max_tokens`). The `truncated` check worked as built: a cut answer is never used.
+- **Fix:** `extraction_max_tokens` 4,096 → 8,192 (output is $0.50/Mtok); the six re-analysed peaked at 5,004. Watch the largest output per schema change, not only the average.
+- **Regression test / eval case:** `test_an_extraction_cut_at_max_tokens_is_truncated_not_not_found` (tests/test_graph.py) already covers the detection; the eval run is the case.
 
 ## 2026-11-23 · A gold label older than what we learned about the company
 - **Symptom:** Zona Franca (20836815) labelled go; the model said no-go, "the pliego binds the bidder to 7 profiles and the company can put at most 6 people on one contract".

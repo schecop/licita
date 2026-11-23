@@ -21,31 +21,57 @@ NUMBER_OR_NULL: dict[str, Any] = {"type": ["number", "null"]}
 
 
 def _solvency_schema(kinds: list[str]) -> dict[str, Any]:
-    """Solvency as the pliego states it (ADR-0003): criteria, each a kind with a fixed amount, an
-    amount relative to the contract (multiple x base) or none; any_of for "o bien"."""
+    """Solvency as the pliego states it (ADR-0003): requirements, all mandatory, each with the
+    alternatives the bidder may choose from (`licita.extract.solvency`); each criterion a kind with
+    a fixed amount, an amount relative to the contract (multiple x base) or none."""
+    criterion = {
+        "type": "object",
+        "properties": {
+            "kind": {"type": "string", "enum": kinds},
+            "text": {"type": "string"},
+            "amount_eur": NUMBER_OR_NULL,
+            "multiple": NUMBER_OR_NULL,
+            "base": {
+                "type": ["string", "null"],
+                "enum": ["annual_value", "estimated_value", "budget", None],
+            },
+        },
+        "required": ["kind", "text", "amount_eur", "multiple", "base"],
+    }
     return {
         "type": ["object", "null"],
         "properties": {
-            "any_of": {"type": "boolean"},
-            "criteria": {
+            "requirements": {
                 "type": "array",
                 "items": {
                     "type": "object",
-                    "properties": {
-                        "kind": {"type": "string", "enum": kinds},
-                        "amount_eur": NUMBER_OR_NULL,
-                        "multiple": NUMBER_OR_NULL,
-                        "base": {
-                            "type": ["string", "null"],
-                            "enum": ["annual_value", "estimated_value", "budget", None],
-                        },
-                    },
-                    "required": ["kind", "amount_eur", "multiple", "base"],
+                    "properties": {"alternatives": {"type": "array", "items": criterion}},
+                    "required": ["alternatives"],
                 },
             },
         },
-        "required": ["any_of", "criteria"],
+        "required": ["requirements"],
     }
+
+
+_SOLVENCY_SHAPE = (
+    "Un requisito por cada exigencia que el licitador debe cumplir; dentro de cada requisito, las "
+    "alternativas entre las que puede elegir ('o bien', 'alguno o algunos de los siguientes "
+    "medios'). Una exigencia sin alternativa es un requisito con una sola alternativa: 'a elegir "
+    "volumen de negocios o informe bancario y, de forma obligatoria, un seguro' son dos "
+    "requisitos, el primero con dos alternativas. Un criterio por medio de solvencia, no por "
+    "documento acreditativo, forma de acreditación ni viñeta. El personal exigido como solvencia "
+    "es un solo criterio staff aunque nombre varios perfiles. No repitas una alternativa ni un "
+    "requisito. El seguro que el adjudicatario debe suscribir para ejecutar el contrato no es "
+    "solvencia: solo cuenta el que el licitador acredita para participar. Cada criterio lleva "
+    "text, la exigencia en pocas palabras del pliego (no más de 15). amount_eur si el pliego "
+    "da la cifra en euros en los fragmentos (aunque "
+    "también dé la fórmula); si solo da una fórmula, o remite a otro apartado para la cifra, "
+    "multiple y base ('1,5 veces el valor anual medio' = 1.5 y annual_value; 'igual o superior "
+    "al valor estimado' = 1 y estimated_value; sobre el presupuesto de licitación = budget). "
+    "Ignora los medios con la casilla sin marcar (☐). null con cita si el pliego dice que no se "
+    "exige."
+)
 
 
 @dataclass(frozen=True)
@@ -110,7 +136,9 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "max_duration_months",
                 NUMBER_OR_NULL,
                 "Duración máxima en meses incluidas todas las prórrogas posibles (24 meses con "
-                "una prórroga de 12 son 36). Igual a la inicial si no hay prórrogas.",
+                "una prórroga de 12 son 36). Si no hay prórroga, igual a duration_months, con la "
+                "cita del plazo. Si el pliego fija una fecha final en lugar de un plazo en meses, "
+                "null sin cita: no calcules meses desde fechas.",
             ),
         ),
         (
@@ -149,39 +177,58 @@ GROUPS: tuple[FieldGroup, ...] = (
             Field(
                 "economic_solvency",
                 _solvency_schema(["turnover", "insurance", "net_worth", "other"]),
-                "Solvencia económica y financiera tal como la exige el pliego: un criterio por "
-                "medio (volumen anual de negocios = turnover, seguro de responsabilidad "
-                "civil/indemnización = insurance, patrimonio neto = net_worth, otro = other). "
-                "amount_eur si el pliego da la cifra en euros (aunque también dé la fórmula); si "
-                "solo da una fórmula, multiple y base ('1,5 veces el valor anual medio' = 1.5 y "
-                "annual_value; 'igual o superior al valor estimado' = 1 y estimated_value; sobre "
-                "el presupuesto de licitación = budget). any_of true si basta con uno de los "
-                "criterios ('o bien'). null con cita si el pliego dice que no se exige.",
+                "Solvencia económica y financiera tal como la exige el pliego. Tipos de criterio: "
+                "volumen anual de negocios = turnover, seguro de responsabilidad "
+                "civil/indemnización = insurance, patrimonio neto = net_worth, otro = other. "
+                + _SOLVENCY_SHAPE,
             ),
             Field(
                 "technical_solvency",
                 _solvency_schema(["similar_services", "works_list", "staff", "other"]),
-                "Solvencia técnica o profesional tal como la exige el pliego: un criterio por "
-                "medio (importe de servicios similares = similar_services, relación de trabajos "
-                "sin importe mínimo = works_list, titulación o medios personales = staff, otro = "
-                "other), con amount_eur o multiple y base como en la solvencia económica. "
-                "any_of true si basta con uno. null con cita si el pliego dice que no se exige.",
+                "Solvencia técnica o profesional tal como la exige el pliego. Tipos de criterio: "
+                "importe de servicios similares = similar_services, relación de trabajos sin "
+                "importe mínimo = works_list, titulación o experiencia de directivos, "
+                "responsables o técnicos como medio de solvencia = staff, otro = other (por "
+                "ejemplo requisitos sobre el producto o la solución ofertada). Las "
+                "certificaciones de la empresa van solo en certifications, no aquí. "
+                + _SOLVENCY_SHAPE,
             ),
             Field(
                 "certifications",
                 {"type": ["array", "null"], "items": {"type": "string"}},
-                "Certificaciones que el licitador debe poseer y acreditar para poder participar "
-                "(solvencia técnica o requisito de admisión): ISO, ENS con su categoría... No "
-                "incluyas normas o buenas prácticas que el adjudicatario deba seguir al ejecutar "
-                "el contrato ('adoptará estándares tales como...'), ni certificaciones que solo "
-                "puntúan como criterio de adjudicación. Lista vacía con cita si el pliego dice "
-                "que no se exigen.",
+                "Certificaciones de la empresa que el licitador debe poseer para poder "
+                "participar, emitidas por un tercero: ISO, ENS con su categoría, niveles de "
+                "partner u homologaciones del fabricante a nombre del licitador. Cada una con "
+                "nombre corto y canónico, sin explicación ('ISO/IEC 27001', 'ENS categoría "
+                "MEDIA', 'Partner máximo nivel del fabricante XDR'). No son certificaciones: "
+                "requisitos sobre el producto o la solución ofertada (que figure en un catálogo "
+                "como CCN-STIC-105, que tenga un marcado), que van en technical_solvency como "
+                "other; cursos o certificaciones de las personas que se adscriben al contrato, "
+                "que van en required_staff con su perfil; normas o buenas prácticas que el "
+                "adjudicatario deba seguir al ejecutar el "
+                "contrato ('adoptará estándares tales como...'); certificaciones que solo puntúan "
+                "como criterio de adjudicación. Lista vacía con cita si el pliego dice que no se "
+                "exigen.",
             ),
             Field(
                 "classification",
-                {"type": ["string", "null"]},
-                "Clasificación empresarial exigida (grupo, subgrupo, categoría). null con cita si "
-                "el pliego dice que no se exige.",
+                {
+                    "type": ["object", "null"],
+                    "properties": {
+                        "status": {
+                            "type": "string",
+                            "enum": ["required", "alternative", "not_required"],
+                        },
+                        "value": {"type": ["string", "null"]},
+                    },
+                    "required": ["status", "value"],
+                },
+                "Clasificación empresarial. status required si el licitador debe tenerla para "
+                "participar; alternative si el pliego la admite en sustitución de la solvencia "
+                "económica y técnica ('podrá acreditar su solvencia mediante clasificación', "
+                "'en sustitución de la solvencia'), aunque indique grupo y categoría; "
+                "not_required, con cita, si dice que no se exige. value: grupo, subgrupo y "
+                "categoría si constan. null sin cita si el pliego no la menciona.",
             ),
         ),
         # two searches worded like the clauses they look for: technical solvency 62% -> 88% of
@@ -252,9 +299,16 @@ GROUPS: tuple[FieldGroup, ...] = (
             Field(
                 "required_staff",
                 {"type": ["array", "null"], "items": {"type": "string"}},
-                "Medios personales que el licitador debe adscribir al contrato: un elemento por "
-                "perfil, con número, titulación y experiencia mínima si constan. Lista vacía con "
-                "cita si el pliego dice que no se exigen; null sin cita si no aparecen.",
+                "Personal que el licitador se compromete a dedicar a la ejecución del contrato: "
+                "adscripción de medios personales, equipo mínimo, perfiles con número, titulación "
+                "o experiencia que deben trabajar en el contrato. Un elemento por perfil, con "
+                "número, titulación y experiencia mínima si constan. No es personal: (a) la "
+                "titulación o experiencia de directivos o responsables pedida como medio de "
+                "solvencia técnica (va en technical_solvency como staff); (b) horas o perfiles "
+                "que solo aparecen en el desglose del presupuesto, sin obligación de "
+                "adscribirlos; (c) la mera designación de un responsable del contrato sin "
+                "requisitos de perfil. Lista vacía con cita si el pliego dice que no se exigen; "
+                "null sin cita si no aparecen.",
             ),
             # where the work is done weighs on whether a company elsewhere can do it at all:
             # labelling found it decisive in 2 of 9 tenders (FAILURES.md, 2026-11-22)
@@ -264,7 +318,10 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "Dónde se presta el servicio y qué presencia exige: en las instalaciones del "
                 "cliente (ciudad), del adjudicatario o en remoto; con qué frecuencia o dedicación "
                 "presencial (jornada completa, horas al mes, visitas periódicas) y el plazo máximo "
-                "para presentarse en el sitio si lo hay. Una frase con las palabras del pliego.",
+                "para presentarse en el sitio si lo hay. Una frase con las palabras del pliego. "
+                "Si el pliego dice que se presta en remoto o en las instalaciones del "
+                "adjudicatario, ese es el valor. Si el pliego no dice dónde se presta, null sin "
+                "cita: nunca escribas como valor que el pliego no lo indica.",
             ),
         ),
         # one group query found the object's clause for 1 of 10 dev tenders and the place for 3 of

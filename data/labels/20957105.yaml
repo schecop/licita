@@ -13,16 +13,21 @@ deciding_clause:
 fields:
   economic_solvency:
     value:
-      any_of: false
-      criteria:
-      - kind: turnover
-        amount_eur: 837000
-        multiple: 1.5
-        base: annual_value
-      - kind: insurance
-        amount_eur: 600000
-        multiple: null
-        base: null
+      requirements:
+      - alternatives:
+        - kind: turnover
+          amount_eur: 837000
+          multiple: 1.5
+          base: annual_value
+        - kind: other
+          amount_eur: null
+          multiple: null
+          base: null
+      - alternatives:
+        - kind: insurance
+          amount_eur: 600000
+          multiple: 1
+          base: estimated_value
     where:
       doc: PPT
       page: 35
@@ -30,9 +35,10 @@ fields:
     checked: corrected
     confidence: low
     note: 'Turnover >= 837,000 (1.5 x the average annual value) OR a bank report (''alguno o algunos''),
-      PLUS a mandatory RC insurance of 600,000 per claim (p36, p52). The schema cannot nest an ''o bien''
-      inside cumulative criteria: labelled as turnover + insurance, the bank alternative noted here. The
-      company meets both (1.4M; 600k).'
+      PLUS a mandatory RC insurance of 600,000 per claim (p36, p52). Two requirements since 23 Nov (the
+      flat schema could not nest an ''o bien'' inside cumulative criteria); the insurance carries both the
+      formula on p36 (>= the estimated price) and the figure on p52, either is right. The company meets
+      both (1.4M; 600k).'
     model_check: verified
   technical_solvency:
     value:

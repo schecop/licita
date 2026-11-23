@@ -63,6 +63,18 @@ export function show(v: unknown): string {
   }
   if (typeof v === 'object') {
     const o = v as Record<string, unknown>
+    if (Array.isArray(o.requirements)) {
+      const reqs = (o.requirements as { alternatives?: Record<string, unknown>[] }[])
+        .map((r) => (r.alternatives ?? []).map(describe))
+        .filter((alts) => alts.length > 0)
+        .map((alts) => (alts.length > 1 ? `(${alts.join(' — o bien — ')})` : alts[0]))
+      return reqs.length ? reqs.join(' + ') : 'no exigida'
+    }
+    if (typeof o.status === 'string' && 'value' in o) {
+      const status: Record<string, string> = { required: 'exigida', alternative: 'alternativa a la solvencia', not_required: 'no exigida' }
+      const label = status[o.status] ?? o.status
+      return o.value ? `${String(o.value)} (${label})` : label
+    }
     if (Array.isArray(o.criteria)) {
       const crit = (o.criteria as Record<string, unknown>[]).map(describe)
       return crit.length ? crit.join(o.any_of ? ' — o bien — ' : ' + ') : 'no exigida'

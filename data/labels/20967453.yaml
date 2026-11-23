@@ -58,7 +58,9 @@ fields:
       be read as a technical solvency 'other' (as Renfe's resale authorisation).
     model_check: not_found
   classification:
-    value: null
+    value:
+      status: alternative
+      value: Grupo V, Subgrupo 05, Categoría 1
     where:
       doc: PCAP
       page: 13

@@ -16,9 +16,10 @@ Across tenders, besides accuracies:
   >= 95%), reported with its sample size and a Wilson lower bound, because with ~10 tenders a
   95% is one decision away from 85%.
 
-Value rules: amounts within 0.5% (or 1 €); solvency criteria matched one to one by kind and
-amount (or multiple and base), with the same any_of; certifications as sets of normalised keys
-(the 4-5 digit number, or ENS with its category); classification required or not; free text
+Value rules: amounts within 0.5% (or 1 €); solvency as requirements matched one to one, each with
+its alternatives matched one to one by kind and amount (or multiple and base; either, when the
+label has both); certifications as sets of normalised keys (the 4-5 digit number, ENS with its
+category, else the name without brackets); classification required or not; free text
 (object, staff) is scored on presence only: whether the model found it where the label says.
 
 Every wrong field gets a cause (audit, 22 Nov), because each cause has a different fix:
@@ -40,6 +41,7 @@ from licita.documents.chunk import Chunk
 from licita.evals.labels import FieldLabel, Label, Where
 from licita.extract.citations import quote_in
 from licita.extract.fields import GROUPS
+from licita.extract.solvency import classification_status, requirements_of
 from licita.retrieval.text import fold
 
 GROUP_OF = {f.name: g.name for g in GROUPS for f in g.fields}
@@ -86,30 +88,41 @@ def _close(a: Any, b: Any) -> bool:
     return abs(x - y) <= max(1.0, 0.005 * max(abs(x), abs(y)))
 
 
-def _criteria(v: Any) -> tuple[bool, list[Mapping[str, Any]]]:
-    if not isinstance(v, Mapping):
-        return False, []
-    return bool(v.get("any_of")), [c for c in v.get("criteria") or [] if isinstance(c, Mapping)]
-
-
 def _same_criterion(g: Mapping[str, Any], p: Mapping[str, Any]) -> bool:
+    """Same kind and amount. A label may hold both the figure and the formula when the pliego
+    gives both in different places (the insurance of 20957105: "igual o superior al valor
+    estimado" here, 600.000 EUR in another section): either one is right."""
     if g.get("kind") != p.get("kind"):
         return False
-    if g.get("amount_eur") is not None:
-        return _close(g["amount_eur"], p.get("amount_eur"))
-    if g.get("multiple") is not None:
-        return _close(g["multiple"], p.get("multiple")) and g.get("base") == p.get("base")
+    has_amount, has_formula = g.get("amount_eur") is not None, g.get("multiple") is not None
+    if has_amount and _close(g["amount_eur"], p.get("amount_eur")):
+        return True
+    if has_formula and _close(g["multiple"], p.get("multiple")) and g.get("base") == p.get("base"):
+        return True
+    if has_amount or has_formula:
+        return False
     return p.get("amount_eur") is None and p.get("multiple") is None
 
 
-def _same_solvency(gold: Any, pred: Any) -> bool:
-    g_any, g = _criteria(gold)
-    p_any, p = _criteria(pred)
-    if len(g) != len(p) or (len(g) > 1 and g_any != p_any):
+def _same_alternatives(g: Sequence[Mapping[str, Any]], p: Sequence[Mapping[str, Any]]) -> bool:
+    if len(g) != len(p):
         return False
     left = list(p)
     for gc in g:
         match = next((pc for pc in left if _same_criterion(gc, pc)), None)
+        if match is None:
+            return False
+        left.remove(match)
+    return True
+
+
+def _same_solvency(gold: Any, pred: Any) -> bool:
+    """Same requirements, each with the same alternatives, in any order."""
+    g, left = requirements_of(gold), requirements_of(pred)
+    if len(g) != len(left):
+        return False
+    for req in g:
+        match = next((r for r in left if _same_alternatives(req, r)), None)
         if match is None:
             return False
         left.remove(match)
@@ -125,18 +138,25 @@ def _cert_keys(certs: Any) -> set[str]:
             keys.add(f"ens:{level.group(1) if level else '?'}")
         elif numbers := re.findall(r"\d{4,5}", text):
             keys.add(numbers[0])
-        else:
-            keys.add(text)
+        else:  # the name without what the model adds in brackets ("FIWARE-Ready (otorgada ...)")
+            # nor a leading "certificado de" ("Certificado de partner de IBM" = "Partner de IBM")
+            name = re.sub(r"\s*\([^)]*\)", "", text)
+            name = re.sub(r"^(certificad[oa]|certificacion|acreditacion)\s+(de|del)\s+", "", name)
+            keys.add(name.strip())
     return keys
 
 
 def _empty(v: Any) -> bool:
     if isinstance(v, Mapping):
-        return not v.get("criteria")
+        return not requirements_of(v)
     return v in (None, [], "")
 
 
 def value_correct(name: str, gold: FieldLabel, pred_value: Any, pred_check: str) -> bool:
+    if name == "classification":  # what the decision acts on: required or not
+        gold_required = not gold.absent and classification_status(gold.value) == "required"
+        pred_required = pred_check == "verified" and classification_status(pred_value) == "required"
+        return gold_required == pred_required
     if gold.absent:  # not required: right unless the model reports a cited requirement
         return not (pred_check == "verified" and not _empty(pred_value))
     if pred_check not in ("verified", "explicit_none"):
@@ -147,8 +167,6 @@ def value_correct(name: str, gold: FieldLabel, pred_value: Any, pred_check: str)
         return _same_solvency(gold.value, pred_value)
     if name == "certifications":
         return _cert_keys(gold.value) == _cert_keys(pred_value)
-    if name == "classification":
-        return pred_value is not None
     return pred_value not in (None, [], "")  # presence only
 
 

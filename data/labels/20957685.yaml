@@ -40,10 +40,6 @@ fields:
         amount_eur: null
         multiple: null
         base: null
-      - kind: other
-        amount_eur: null
-        multiple: null
-        base: null
       - kind: works_list
         amount_eur: null
         multiple: null
@@ -51,16 +47,18 @@ fields:
     where:
       doc: PCAP
       page: 7
-      quote: Poseer el máximo nivel de Partner del fabricante de la solución XDR que se propone.
+      quote: La solución propuesta debe de estar incluida en la guía CCN-STIC-105
     checked: corrected
     confidence: high
-    note: 'Cumulative, PCAP p7-8: (1) ENS ALTA, in certifications; (2) the solution qualified in CCN-STIC-105
-      for EPP and EDR (other); (3) the highest partner level of the XDR vendor (other); (4) 3 years of
-      EDR implementation projects (works_list).'
+    note: 'Cumulative, PCAP p7-8: (1) ENS ALTA and (3) the highest partner level of the XDR vendor are
+      company certifications, in certifications only (boundary agreed 23 Nov); (2) the solution qualified
+      in CCN-STIC-105 for EPP and EDR (other: a product requirement); (4) 3 years of EDR implementation
+      projects (works_list).'
     model_check: verified
   certifications:
     value:
     - ENS categoría ALTA
+    - Partner máximo nivel del fabricante XDR
     where:
       doc: PCAP
       page: 7

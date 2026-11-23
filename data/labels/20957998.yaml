@@ -81,18 +81,14 @@ fields:
     note: Same meaning as the draft; quoted from A) of Anexo I.
     model_check: verified
   required_staff:
-    value:
-    - Director/a de programas y equipamiento (1, Grupo II del convenio).
-    - Coordinador/a de proyectos pedagógicos de ocio y tiempo libre (1, Grupo II).
-    - Titulado/a de grado (1, Grupo II).
-    where:
-      doc: PCAP
-      page: 30
-      quote: PREVISIÓN DE HORAS ANUALES PARA LOS COSTES DE LOS DIFERENTES PERFILES PROFESIONALES
+    value: null
+    where: absent
     checked: corrected
     confidence: low
-    note: From the budget breakdown (p30-31, 3,154 hours over 4 years); the PPT, which may state the requirements,
-      is scanned (no text).
+    note: 'Was three profiles (director, coordinator, graduate; 1 each, Grupo II) from the budget breakdown
+      (PCAP p30-31, 3,154 hours over 4 years). Null since 23 Nov: profiles that only appear in the budget,
+      with no duty to assign them, are not required staff (boundary agreed with Pablo). The PPT, which
+      may state the requirements, is scanned: without OCR we cannot tell.'
     model_check: not_found
   execution_place:
     value: En el municipio de Fuenlabrada, en las instalaciones municipales destinadas a ello.

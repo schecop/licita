@@ -80,8 +80,11 @@ class AnalysisConfig(_Strict):
     parent_max_tokens: int = Field(default=2000, ge=0)
     parent_keep: int = Field(default=3, ge=1)
     # output token caps: on the first real run 7 of 48 calls hit 1,500 / 1,000 and lost their
-    # tool call (FAILURES.md, 2026-11-20); a cut call is reported as "truncated", never guessed
-    extraction_max_tokens: int = Field(default=4096, ge=256)
+    # tool call (FAILURES.md, 2026-11-20); a cut call is reported as "truncated", never guessed.
+    # 4,096 cut the solvency call of 6 of 20 tenders once solvency became nested requirements with
+    # a text per criterion (23 Nov): Haiku's thinking counts as output, up to ~3,500 tokens for
+    # ~2,000 characters of answer. Output is $0.50/Mtok, so the headroom is nearly free
+    extraction_max_tokens: int = Field(default=8192, ge=256)
     # 2,048 cut a decision that wrote a page of reasoning (20571167, 22 Nov): 4,096 + a short reason
     decision_max_tokens: int = Field(default=4096, ge=256)
     # PLACEHOLDER until the evals: the confidence at which auto-accepted decisions reach >= 95%
