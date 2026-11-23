@@ -29,13 +29,12 @@ from licita.env import MissingSecretError, load_env
 from licita.evals.run import run_eval
 from licita.graph import Deps, Event, record, stream
 from licita.knowledge import KnowledgeStore
-from licita.llm.factory import LazyLLM
+from licita.llm.factory import LazyLLM, build_embedder, build_reranker
 from licita.llm.metered import Call, Metered
 from licita.placsp.audit import audit
 from licita.placsp.feed import MADRID, parse_page
 from licita.placsp.fetch import FeedFetcher, NotAFeedError
 from licita.profile import CompanyProfile, load_profile
-from licita.retrieval.embed import HashingEmbedder
 from licita.rules import Screening, screen
 from licita.store import Store
 from licita.tracing import LangfuseExporter, Trace
@@ -175,13 +174,14 @@ def _build_deps(
         profile,
         roles["extraction"],
         roles["decision"],
-        HashingEmbedder(),
+        build_embedder(cfg.llm.get("embeddings"), calls),
         now,
         extraction_mode=cfg.llm["extraction"].structured_output,
         decision_mode=cfg.llm["decision"].structured_output,
         calls=calls,
         facts=ks.facts(cfg.knowledge.company_id),
         catalogue=ks.fact_keys(),
+        reranker=build_reranker(cfg.llm.get("rerank"), calls),
     )
     return deps, roles, ks, calls
 
@@ -240,7 +240,6 @@ def _analyse(cfg: AppConfig, entry: str, now: datetime) -> int:
     print(budget.check(budget.estimate(1, prices)))
     print(tender.title[:90])
     print(tender.buyer or "")
-    print("warning: embeddings = hashing (bag of words) until the retrieval comparison picks one")
     number = tender.entry_id.rsplit("/", 1)[-1]
     exporter = LangfuseExporter.from_env()
     trace = Trace("tender", tender_id=tender.entry_id) if exporter else None

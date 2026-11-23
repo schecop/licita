@@ -21,7 +21,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 import json
-from collections.abc import AsyncIterator, Callable, Coroutine
+from collections.abc import AsyncIterator, Callable, Coroutine, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -32,6 +32,7 @@ from langgraph.graph import END, START, StateGraph
 from licita.config import AppConfig
 from licita.decide.decision import Outcome, model_decision, render_request
 from licita.decide.requirements import Requirement, check_requirements, unestablished
+from licita.documents.blocks import CHARS_PER_TOKEN, parent_blocks, parent_of
 from licita.documents.chunk import Chunk, chunk_pages
 from licita.documents.pdf import read_pdf
 from licita.documents.source import local_documents, tender_folder
@@ -45,6 +46,7 @@ from licita.placsp.feed import Tender
 from licita.profile import CompanyProfile
 from licita.retrieval.embed import Embedder
 from licita.retrieval.hybrid import Hit, HybridIndex
+from licita.retrieval.rerank import Reranker
 from licita.rules import Screening, screen
 from licita.tracing import Span, Trace
 
@@ -81,6 +83,8 @@ class Deps:
     # what Licita knows about the company and what it can ask (ADR-0004); empty: no needs_info
     facts: list[Fact] = field(default_factory=list)
     catalogue: list[FactKey] = field(default_factory=list)
+    # reorders each search's hybrid candidates (llm.rerank); None: the hybrid ranking as it is
+    reranker: Reranker | None = None
 
     def __post_init__(self) -> None:
         self.extraction_prompt = self.extraction_prompt or (PROMPTS / "extraction.md").read_text(
@@ -100,12 +104,45 @@ class Event:
 Node = Callable[[TenderState], Coroutine[Any, Any, dict[str, Any]]]
 
 
-async def group_hits(index: HybridIndex, group: FieldGroup, k: int) -> list[Hit]:
-    """The group's query at k, then each extra query's hits not already there, in that order."""
-    hits = await index.search(group.query, k)
-    seen = {h.chunk.id for h in hits}
-    for query, extra_k in group.extra:
-        for h in await index.search(query, extra_k):
+async def group_hits(
+    index: HybridIndex,
+    group: FieldGroup,
+    k: int,
+    reranker: Reranker | None = None,
+    candidates: int = 20,
+    keep: int = 6,
+    parents: Mapping[str, Chunk] | None = None,
+) -> list[Hit]:
+    """The group's searches in order (its query, then each extra one), each search's hits not
+    already there appended.
+
+    Without a reranker: the group query at k, each extra query at its own k. With one: every
+    search takes `candidates` from the hybrid search, the reranker orders them by the search's
+    instruction, and the first `keep` stay (config analysis.rerank_*).
+
+    With `parents` (small-to-big, licita.documents.blocks): the search runs over small chunks,
+    each found chunk is replaced by its parent block (the first hit of a block stands for it),
+    and the reranker and the extraction get blocks; `keep` then counts blocks."""
+
+    def lift(found: list[Hit]) -> list[Hit]:
+        if parents is None:
+            return found
+        out: dict[str, Hit] = {}
+        for h in found:
+            block = parents.get(h.chunk.id, h.chunk)
+            out.setdefault(block.id, replace(h, chunk=block))
+        return list(out.values())
+
+    hits: list[Hit] = []
+    seen: set[str] = set()
+    for i, (query, extra_k, instruction) in enumerate(group.searches()):
+        if reranker is None:
+            found = lift(await index.search(query, k if i == 0 else extra_k))
+        else:
+            pool = lift(await index.search(query, candidates))
+            order = await reranker.rerank(instruction, [h.chunk.indexed for h in pool])
+            found = [pool[j] for j in order[:keep]]
+        for h in found:
             if h.chunk.id not in seen:
                 seen.add(h.chunk.id)
                 hits.append(h)
@@ -135,22 +172,44 @@ def _nodes(d: Deps) -> dict[str, Node]:
 
     async def retrieve(s: TenderState) -> dict[str, Any]:
         chunks: list[Chunk] = []
+        blocks: list[Chunk] = []
+        parents: dict[str, Chunk] = {}
         pages = scanned = 0
         for path in s["documents"]:
             doc_pages = await asyncio.to_thread(read_pdf, path)
             pages += len(doc_pages)
             scanned += sum(p.scanned for p in doc_pages)
-            chunks += chunk_pages(path.stem, doc_pages, a.chunk_max_chars)
+            doc_chunks = chunk_pages(path.stem, doc_pages, a.chunk_max_chars)
+            chunks += doc_chunks
+            if a.parent_max_tokens:  # small-to-big: blocks to read, chunks to search
+                doc_blocks = parent_blocks(
+                    path.stem, doc_pages, a.parent_max_tokens * CHARS_PER_TOKEN
+                )
+                blocks += doc_blocks
+                parents |= parent_of(doc_chunks, doc_blocks)
         out: dict[str, Any] = {
             "pages": pages,
             "scanned_pages": scanned,
-            "chunks": {c.id: c for c in chunks},
+            # what a citation may name: the chunks and, with small-to-big, the blocks
+            "chunks": {c.id: c for c in chunks + blocks},
         }
         if not chunks:
             out["outcome"] = Outcome(None, "review", "none", f"no text in {pages} pages (scanned?)")
             return out
         index = await HybridIndex.build(chunks, d.embedder)
-        out["hits"] = {g.name: await group_hits(index, g, a.top_k) for g in GROUPS}
+        hits: dict[str, list[Hit]] = {}
+        for g in GROUPS:
+            blocks_on = g.read_blocks and bool(a.parent_max_tokens)  # small-to-big per group
+            hits[g.name] = await group_hits(
+                index,
+                g,
+                a.top_k,
+                d.reranker,
+                a.rerank_candidates,
+                a.parent_keep if blocks_on else a.rerank_keep,
+                parents if blocks_on else None,
+            )
+        out["hits"] = hits
         return out
 
     async def extract(s: TenderState) -> dict[str, Any]:

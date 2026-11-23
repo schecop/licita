@@ -59,6 +59,15 @@ def quote_in(quote: str, text: str) -> bool:
     return bool(pieces)
 
 
+def _abbreviated(chunk_id: str, quote: str, chunks: Mapping[str, Chunk]) -> Chunk | None:
+    """A chunk id the model shortened ("b8" for "PPT:b8": block ids invite it, 23 Nov): the one
+    chunk whose id ends with it and whose text holds the quote; None if none or several."""
+    matches = [
+        c for cid, c in chunks.items() if cid.endswith(":" + chunk_id) and quote_in(quote, c.text)
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
 def _empty(value: Any) -> bool:
     return value is None or value == []
 
@@ -75,10 +84,10 @@ def check_field(name: str, raw: Any, chunks: Mapping[str, Chunk]) -> FieldResult
         chunk_id = chunk_id.strip().strip("[]").strip()
     if not chunk_id or not quote:
         return FieldResult(name, value, "not_found" if _empty(value) else "uncited", None)
-    chunk = chunks.get(chunk_id)
+    chunk = chunks.get(chunk_id) or _abbreviated(chunk_id, quote, chunks)
     if chunk is None:
         return FieldResult(name, value, "unknown_chunk", None)
     if not quote_in(quote, chunk.text):
         return FieldResult(name, value, "bad_quote", None)
-    citation = Citation(chunk.id, chunk.doc, chunk.page, quote)
+    citation = Citation(chunk.id, chunk.doc, chunk.page_of(quote), quote)
     return FieldResult(name, value, "explicit_none" if _empty(value) else "verified", citation)

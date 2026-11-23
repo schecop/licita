@@ -152,3 +152,34 @@ def test_a_perfect_run_scores_perfectly_and_finds_every_labelled_quote(
     assert all(f.correct for f in s.fields), [f for f in s.fields if not f.correct]
     assert all(f.retrieved for f in s.fields if f.retrieved is not None)
     assert report([s]).summary()["decision_accuracy"] == 1.0
+
+
+def test_each_wrong_field_gets_the_cause_that_decides_its_fix() -> None:
+    from licita.documents.chunk import Chunk
+    from licita.evals.score import miss_cause
+
+    assert miss_cause(_gold(100), retrieved=False) == "retrieval"
+    assert miss_cause(_gold(100), retrieved=True) == "reading"
+    assert miss_cause(_gold(None, page=None), retrieved=None) == "invented"
+    assert miss_cause(_gold(100), retrieved=None) == "unlocatable"
+
+    chunk = Chunk("PCAP:p2:0", "PCAP", 2, "El presupuesto es x euros.")
+    label = Label(
+        entry_id="https://x/1",
+        title="t",
+        split="dev",
+        status="draft",
+        decision="no_go",
+        fields={"budget_eur": _gold(100)},
+    )
+    outcome = {"decision": "no_go", "route": "auto", "by": "rules", "confidence": 1.0}
+    stopped = {"outcome": outcome, "hits": {}, "fields": {}}  # a feed rule ended the run
+    s = score_tender(label, stopped, {chunk.id: chunk})
+    assert s.fields[0].cause == "not_extracted"
+    assert report([s]).field_table() == {}  # left out of the field accuracies
+    shown = {
+        "outcome": outcome,
+        "hits": {"economics": [{"chunk": "PCAP:p2:0"}]},
+        "fields": {"budget_eur": {"value": 90, "check": "ok", "citation": None}},
+    }
+    assert score_tender(label, shown, {chunk.id: chunk}).fields[0].cause == "reading"

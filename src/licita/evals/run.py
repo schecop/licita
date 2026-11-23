@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from licita.config import AppConfig
+from licita.documents.blocks import CHARS_PER_TOKEN, parent_blocks
 from licita.documents.chunk import Chunk, chunk_pages
 from licita.documents.pdf import read_pdf
 from licita.documents.source import local_documents
@@ -25,10 +26,17 @@ EVALS = Path("runs/evals")
 
 
 def _chunks(cfg: AppConfig, entry_id: str) -> dict[str, Chunk]:
+    """Every chunk of the tender's pliegos by id, and its parent blocks when small-to-big is on
+    (a saved analysis may cite either)."""
+    a = cfg.analysis
     out: dict[str, Chunk] = {}
-    for pdf in local_documents(cfg.analysis.pliegos_dir, entry_id):
-        for c in chunk_pages(pdf.stem, read_pdf(pdf), cfg.analysis.chunk_max_chars):
+    for pdf in local_documents(a.pliegos_dir, entry_id):
+        pages = read_pdf(pdf)
+        for c in chunk_pages(pdf.stem, pages, a.chunk_max_chars):
             out[c.id] = c
+        if a.parent_max_tokens:
+            for b in parent_blocks(pdf.stem, pages, a.parent_max_tokens * CHARS_PER_TOKEN):
+                out[b.id] = b
     return out
 
 
@@ -58,6 +66,12 @@ def print_report(r: Report) -> None:
         )
     if r.threshold is None:
         print("no threshold reaches the target precision with these labels")
+    causes = r.causes()
+    if causes:
+        kinds = ["retrieval", "reading", "invented", "unlocatable", "not_extracted"]
+        print("\nwrong fields by cause      " + "  ".join(f"{k:>11}" for k in kinds))
+        for name, row in sorted(causes.items(), key=lambda kv: kv[0] == "TOTAL"):
+            print(f"{name:26} " + "  ".join(f"{row.get(k, 0):11}" for k in kinds))
     if s["unlocatable_quotes"]:
         print(f"\nwarning: {s['unlocatable_quotes']} labelled quotes found in no chunk")
 
@@ -110,6 +124,7 @@ def run_eval(
         "split": split,
         "summary": r.summary(),
         "fields": r.field_table(),
+        "causes": r.causes(),
         "cascade": [asdict(p) | {"precision": p.precision} for p in r.curve],
         "tenders": [asdict(t) for t in scores],
     }

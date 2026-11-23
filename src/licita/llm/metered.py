@@ -4,6 +4,10 @@ went in and came out (abridged).
 The pipeline wraps each role's client (screening, extraction, decision, coach) with one, so a
 run knows what it cost and how slow it was; the cost ledger and the Langfuse traces read
 the same records. Prices come from config (`usd_per_mtok_in/out`), never from code.
+
+Cached prompt tokens are priced as multiples of the input price: written at 1.25x (Anthropic's
+5-minute cache), read at 0.1x. Not modelled: Claude Haiku 5.5 bills every token at 5x when the
+prompt passes 100K tokens; callers that send long prompts must stay under that line.
 """
 
 from __future__ import annotations
@@ -25,6 +29,8 @@ from licita.llm.base import (
 )
 
 MTOK = Decimal(1_000_000)
+CACHE_WRITE_X = Decimal("1.25")
+CACHE_READ_X = Decimal("0.1")
 ABRIDGE = 2000  # characters kept of a call's input and output, for traces
 
 
@@ -42,10 +48,14 @@ class Call:
     end_ns: int = 0
     input: str = ""  # the last message the model saw (the system prompt is not repeated)
     output: str = ""  # its text, or the tool calls it made
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
 
 
 def describe(message: Message) -> str:
     if isinstance(message, UserMessage):
+        if message.cached_prefix:
+            return f"[cached prefix: {len(message.cached_prefix)} chars]\n{message.content}"
         return message.content
     if isinstance(message, ToolResults):
         return "\n".join(f"{r.name} -> {r.content}" for r in message.results)
@@ -88,7 +98,12 @@ class Metered:
         response = await self.inner.complete(
             system=system, messages=messages, tools=tools, max_tokens=max_tokens
         )
-        usd = (response.input_tokens * self._in + response.output_tokens * self._out) / MTOK
+        prompt = (
+            response.input_tokens
+            + response.cache_write_tokens * CACHE_WRITE_X
+            + response.cache_read_tokens * CACHE_READ_X
+        )
+        usd = (prompt * self._in + response.output_tokens * self._out) / MTOK
         self.calls.append(
             Call(
                 self.role,
@@ -103,6 +118,8 @@ class Metered:
                 end_ns=time.time_ns(),
                 input=describe(messages[-1])[:ABRIDGE] if messages else "",
                 output=answer(response.message)[:ABRIDGE],
+                cache_write_tokens=response.cache_write_tokens,
+                cache_read_tokens=response.cache_read_tokens,
             )
         )
         return response

@@ -45,6 +45,10 @@ class ToolResult:
 @dataclass(frozen=True)
 class UserMessage:
     content: str
+    # a long part that several requests share (a tender's whole pliego), sent before `content`
+    # and marked for the provider's prompt cache where the provider needs a marker (Anthropic);
+    # providers that cache prefixes on their own get it as plain text in front
+    cached_prefix: str = ""
 
 
 @dataclass(frozen=True)
@@ -72,6 +76,9 @@ class LLMResponse:
     input_tokens: int = 0
     output_tokens: int = 0
     latency_ms: float = 0.0  # time to the full response
+    # prompt tokens written to / read from the cache; not included in input_tokens
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
 
     @property
     def text(self) -> str:

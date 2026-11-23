@@ -5,7 +5,7 @@ split: heldout
 status: done
 labelled_by: claude-opus-5-5
 labelled_on: 2026-11-22
-checked_by: null
+checked_by: pablo
 decision: no_go
 deciding_clause:
   doc: PCAP

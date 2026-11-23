@@ -11,10 +11,13 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from licita.config import ModelChoice
-from licita.env import require
+from licita.env import optional, require
 from licita.llm.anthropic import AnthropicClient
 from licita.llm.base import LLMClient, LLMResponse, Message, ToolSpec
+from licita.llm.metered import Call
 from licita.llm.openai_compat import OpenAICompatClient
+from licita.retrieval.embed import APIEmbedder, Embedder, HashingEmbedder
+from licita.retrieval.rerank import Reranker, VoyageReranker
 
 
 @dataclass(frozen=True)
@@ -97,3 +100,54 @@ def cost_usd(choice: ModelChoice, input_tokens: int, output_tokens: int) -> Deci
         Decimal(input_tokens) * choice.usd_per_mtok_in
         + Decimal(output_tokens) * choice.usd_per_mtok_out
     ) / 1_000_000
+
+
+# embeddings providers: base URL, key variable, and whether it takes input_type query/document
+EMBEDDERS: dict[str, tuple[str, str, bool]] = {
+    "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY", False),
+    "voyage": ("https://api.voyageai.com/v1", "VOYAGE_API_KEY", True),  # docs.voyageai.com
+}
+
+
+def voyage_url(default: str) -> str:
+    """Keys made in MongoDB Atlas only work on Atlas hosts (https://ai.mongodb.com/v1, or the
+    key's region, e.g. https://eu.ai.mongodb.com/v1): VOYAGE_BASE_URL overrides the default."""
+    return optional("VOYAGE_BASE_URL", default)
+
+
+def build_embedder(choice: ModelChoice | None, calls: list[Call] | None = None) -> Embedder:
+    """The embedder `llm.embeddings` names; the free hashing placeholder when there is none."""
+    if choice is None or choice.provider == "hashing":
+        return HashingEmbedder()
+    try:
+        base_url, key_env, input_types = EMBEDDERS[choice.provider]
+    except KeyError:
+        raise ValueError(f"no embeddings adapter for provider {choice.provider!r}") from None
+    if choice.provider == "voyage":
+        base_url = voyage_url(base_url)
+    return APIEmbedder(
+        provider=choice.provider,
+        model=choice.model,
+        api_key=require(key_env),
+        usd_per_mtok=choice.usd_per_mtok_in,
+        base_url=base_url,
+        input_types=input_types,
+        calls=calls,
+    )
+
+
+def build_reranker(choice: ModelChoice | None, calls: list[Call] | None = None) -> Reranker | None:
+    """The reranker `llm.rerank` names, or None (no reranking)."""
+    if choice is None:
+        return None
+    if choice.provider != "voyage":
+        raise ValueError(f"no rerank adapter for provider {choice.provider!r}")
+    base_url, key_env, _ = EMBEDDERS["voyage"]
+    base_url = voyage_url(base_url)
+    return VoyageReranker(
+        model=choice.model,
+        api_key=require(key_env),
+        usd_per_mtok=choice.usd_per_mtok_in,
+        base_url=base_url,
+        calls=calls,
+    )

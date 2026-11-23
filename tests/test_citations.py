@@ -149,3 +149,22 @@ def test_a_bare_value_instead_of_an_object_is_uncited_not_a_crash() -> None:
     r = check_field("budget_eur", "88838.89", CHUNKS)
     assert (r.value, r.check, r.citation) == ("88838.89", "uncited", None)
     assert check_field("certifications", [], CHUNKS).check == "not_found"
+
+
+def test_a_shortened_chunk_id_resolves_only_when_one_chunk_holds_the_quote() -> None:
+    from licita.documents.chunk import Chunk
+    from licita.extract.citations import check_field
+
+    ppt = Chunk("PPT:b8", "PPT", 4, "Presupuesto máximo de licitación: 110.050,00 euros.")
+    pcap = Chunk("PCAP:b8", "PCAP", 9, "Garantía definitiva: 5 por ciento.")
+    chunks = {ppt.id: ppt, pcap.id: pcap}
+    raw = {"value": 110050, "chunk_id": "b8", "quote": "110.050,00 euros"}
+    r = check_field("budget_eur", raw, chunks)
+    assert r.check == "verified" and r.citation and r.citation.chunk_id == "PPT:b8"
+    # the quote is in neither "b8": still unknown, never guessed
+    raw["quote"] = "un texto que no está"
+    assert check_field("budget_eur", raw, chunks).check == "unknown_chunk"
+    # two chunks end in ":b8" and both hold the quote: ambiguous, so unknown
+    twin = Chunk("ANEXO:b8", "ANEXO", 1, "Presupuesto máximo de licitación: 110.050,00 euros.")
+    raw["quote"] = "110.050,00 euros"
+    assert check_field("budget_eur", raw, chunks | {twin.id: twin}).check == "unknown_chunk"

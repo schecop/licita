@@ -25,7 +25,7 @@ def render_chunks(hits: Sequence[Hit]) -> str:
     return "\n\n".join(h.chunk.render() for h in hits)
 
 
-def render_request(group: FieldGroup, hits: Sequence[Hit], mode: Literal["tool", "json"]) -> str:
+def render_fields(group: FieldGroup, mode: Literal["tool", "json"]) -> str:
     fields = "\n".join(f"- {f.name}: {f.description}" for f in group.fields)
     tail = (
         f"Llama a {TOOL} con estos campos."
@@ -33,8 +33,15 @@ def render_request(group: FieldGroup, hits: Sequence[Hit], mode: Literal["tool",
         else "Responde solo con un objeto JSON con estos campos, cada uno "
         '{"value": ..., "chunk_id": ..., "quote": ...}, sin texto alrededor.'
     )
-    chunks = render_chunks(hits)
-    return f"Fragmentos de los pliegos:\n\n{chunks}\n\nCampos a extraer:\n{fields}\n\n{tail}"
+    return f"Campos a extraer:\n{fields}\n\n{tail}"
+
+
+def render_context(hits: Sequence[Hit]) -> str:
+    return f"Fragmentos de los pliegos:\n\n{render_chunks(hits)}"
+
+
+def render_request(group: FieldGroup, hits: Sequence[Hit], mode: Literal["tool", "json"]) -> str:
+    return f"{render_context(hits)}\n\n{render_fields(group, mode)}"
 
 
 def _json_in(text: str) -> dict[str, Any] | None:
@@ -55,13 +62,25 @@ async def extract_group(
     hits: Sequence[Hit],
     mode: Literal["tool", "json"] = "tool",
     max_tokens: int = 1500,
+    cache: bool = False,
 ) -> dict[str, Any] | None:
     """Raw fields as the model returned them; {} if it returned nothing usable; None if the
-    answer was cut at max_tokens (a cut tool call can still parse, with fields missing)."""
+    answer was cut at max_tokens (a cut tool call can still parse, with fields missing).
+
+    `cache`: the chunks go in the message's cached prefix, the field list after it. Worth it only
+    when several groups get the same chunks (the whole pliego): the first call writes the cache,
+    the others read it at a tenth of the price. Caveat (FAILURES.md, 22 Nov): the cached prefix is
+    tools -> system -> messages, and each group's `record_fields` schema differs, so as written
+    the groups do not share it; a shared context needs the same tool list in every call."""
     tools = [ToolSpec(TOOL, f"Registra los campos del grupo {group.name}.", tool_schema(group))]
+    message = (
+        UserMessage(render_fields(group, mode), cached_prefix=render_context(hits))
+        if cache
+        else UserMessage(render_request(group, hits, mode))
+    )
     response = await llm.complete(
         system=system,
-        messages=[UserMessage(render_request(group, hits, mode))],
+        messages=[message],
         tools=tools if mode == "tool" else (),
         max_tokens=max_tokens,
     )

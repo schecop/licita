@@ -49,7 +49,7 @@ Latency and cost matter as much as quality. Any model is allowed: open-source, f
 
 ## Conventions
 - Python 3.12+, uv, ruff, mypy (strict), pytest, `src/` layout. Front in `web/`: Vite + React + TypeScript (strict).
-- LLM prompts live in `prompts/`. The coach edits only the extraction prompt.
+- LLM prompts live in `prompts/`. The coach edits only the extraction prompt and the per-field retrieval queries (agreed 22 Nov): one proposal targets one field or one failure cause, and may change that field's query, its part of the prompt, or both together, evaluated as one unit. It never touches chunking or ranking.
 - Observability from day 1: one Langfuse trace per tender analysed (each node a span, model calls as generations, retrieval with the chunks it returned).
 - Tests never call live models or APIs (PLACSP included): a scripted fake `LLMClient` drives the real graph, and recorded feed/PDF fixtures stand in for PLACSP. Real-model evals are separate, opt-in (`-m live`), and run on purpose.
 - Budget: every paid call goes through `Metered` and into `runs/cost.jsonl`; `licita.budget.check` refuses a run that would pass the $15 cap.

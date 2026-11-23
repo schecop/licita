@@ -43,11 +43,16 @@ class HybridIndex:
         vectors = await embedder.embed([c.indexed for c in chunks]) if chunks else np.zeros((0, 1))
         return cls(chunks, vectors.astype(np.float32), embedder)
 
-    async def search(self, query: str, k: int = 8) -> list[Hit]:
+    async def search(
+        self, query: str, k: int = 8, dense_query: str | None = None, lexical_on: bool = True
+    ) -> list[Hit]:
+        """`query` ranks by BM25 and, unless `dense_query` is given, by embedding too. Keyword
+        lists suit BM25; an embedding matches best a sentence shaped like the passage sought.
+        `lexical_on=False` ranks by embedding alone (to measure what BM25 adds)."""
         if not self.chunks:
             return []
-        lexical = self.bm25.scores(query)
-        q = await self.embedder.embed([query])
+        lexical = self.bm25.scores(query) if lexical_on else [0.0] * len(self.chunks)
+        q = await self.embedder.embed([dense_query or query], "query")
         dense = (self.vectors @ q[0]).tolist()
         by_bm25 = sorted(
             (i for i in range(len(lexical)) if lexical[i] > 0), key=lambda i: -lexical[i]

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import statistics
-from collections.abc import Mapping, Sequence
+from collections.abc import Coroutine, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -25,7 +25,7 @@ from licita.evals.labels import Label
 from licita.evals.score import value_correct
 from licita.extract.citations import FieldResult, check_field
 from licita.extract.extractor import extract_group
-from licita.extract.fields import GROUPS
+from licita.extract.fields import GROUPS, FieldGroup
 from licita.llm.base import LLMClient
 from licita.retrieval.hybrid import Hit
 
@@ -73,12 +73,21 @@ async def extract_fields(
     tender: FrozenTender,
     mode: Literal["tool", "json"] = "tool",
     max_tokens: int = 4096,
+    cache: bool = False,
 ) -> dict[str, FieldResult]:
-    """The extraction node, minus retrieval: one call per field group, citations checked."""
+    """The extraction node, minus retrieval: one call per field group, citations checked.
+
+    With `cache` (every group sees the same chunks), the first group runs alone so it writes the
+    cache before the others read it; launched together, all of them would write it."""
     groups = [g for g in GROUPS if g.name in tender.hits]
-    raws = await asyncio.gather(
-        *(extract_group(llm, prompt, g, tender.hits[g.name], mode, max_tokens) for g in groups)
-    )
+
+    def one(g: FieldGroup) -> Coroutine[Any, Any, dict[str, Any] | None]:
+        return extract_group(llm, prompt, g, tender.hits[g.name], mode, max_tokens, cache)
+
+    if cache and groups:
+        raws = [await one(groups[0]), *await asyncio.gather(*(one(g) for g in groups[1:]))]
+    else:
+        raws = list(await asyncio.gather(*(one(g) for g in groups)))
     out: dict[str, FieldResult] = {}
     for g, raw in zip(groups, raws, strict=True):
         for f in g.fields:
@@ -148,13 +157,14 @@ async def measure(
     repeats: int = 3,
     mode: Literal["tool", "json"] = "tool",
     max_tokens: int = 4096,
+    cache: bool = False,
 ) -> Measurement:
     right: dict[str, dict[str, int]] = {t.number: {} for t in tenders}
     repeat_accuracy: list[float] = []
     misses: list[Miss] = []
     for r in range(repeats):
         scored = await asyncio.gather(
-            *(extract_fields(llm, prompt, t, mode, max_tokens) for t in tenders)
+            *(extract_fields(llm, prompt, t, mode, max_tokens, cache) for t in tenders)
         )
         cells = 0
         hits = 0

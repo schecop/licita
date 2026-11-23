@@ -209,3 +209,78 @@ def test_extra_field_queries_add_chunks_without_duplicates() -> None:
     )
     ids = [h.chunk.id for h in asyncio.run(group_hits(index, group, 1))]
     assert ids == ["PCAP:p1:0", "PCAP:p2:0", "PCAP:p3:0"]  # the repeated query added nothing
+
+
+def test_with_a_reranker_each_search_keeps_its_best_candidates_by_instruction() -> None:
+    from collections.abc import Sequence
+
+    from licita.extract.fields import Field, FieldGroup
+    from licita.graph import group_hits
+
+    texts = [
+        "Solvencia técnica: servicios similares por importe de 50.000 euros.",
+        "Criterio de adjudicación: certificación ISO 27001, 5 puntos.",
+        "El licitador deberá poseer la certificación ISO 27001.",
+        "Plazo de garantía de un año.",
+    ]
+    chunks = [Chunk(f"PCAP:p{i}:0", "PCAP", i, t) for i, t in enumerate(texts, 1)]
+    index = asyncio.run(HybridIndex.build(chunks, HashingEmbedder()))
+
+    class Fake:
+        model = "fake"
+
+        def __init__(self) -> None:
+            self.seen: list[tuple[str, int]] = []
+
+        async def rerank(self, query: str, documents: Sequence[str]) -> list[int]:
+            self.seen.append((query, len(documents)))
+            # "required" beats "scores": the one that says "deberá poseer" first
+            return sorted(range(len(documents)), key=lambda i: "deberá" not in documents[i])
+
+    group = FieldGroup(
+        "g",
+        "certificación ISO 27001",
+        (Field("x", {}, ""),),
+        (("solvencia técnica servicios similares", 1),),
+        rerank=("certificación exigida para participar", "solvencia técnica"),
+    )
+    fake = Fake()
+    hits = asyncio.run(group_hits(index, group, 8, fake, candidates=3, keep=1))
+    assert [q for q, _ in fake.seen] == [
+        "certificación exigida para participar",
+        "solvencia técnica",
+    ]
+    assert all(n == 3 for _, n in fake.seen)  # every search reranks `candidates` hybrid hits
+    assert hits[0].chunk.id == "PCAP:p3:0"  # the required certification, not the scored one
+    assert len(hits) <= 2  # keep=1 per search, duplicates dropped
+
+
+def test_a_group_needs_one_rerank_instruction_per_search() -> None:
+    import pytest
+
+    from licita.extract.fields import GROUPS, Field, FieldGroup
+
+    for g in GROUPS:
+        assert len(g.searches()) == 1 + len(g.extra)
+    bad = FieldGroup("g", "q", (Field("x", {}, ""),), (("e", 1),), rerank=("only one",))
+    with pytest.raises(ValueError, match="rerank instructions"):
+        bad.searches()
+
+
+def test_a_vertical_margin_stamp_is_left_out_but_rotated_body_text_is_kept(tmp_path: Path) -> None:
+    import pymupdf
+
+    from licita.documents.pdf import read_pdf
+
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_text((72, 100), "Volumen anual de negocios igual o superior a 214.800,00 euros.")
+    page.insert_text((14, 800), "FIRMADO CSV: OIP_QC7TTMHA 2026-11-12 11:34:57", rotate=90)
+    page.insert_text((300, 400), "Cabecera girada", rotate=90)  # in the body: a table header
+    path = tmp_path / "stamped.pdf"
+    doc.save(path)
+    text = read_pdf(path)[0].text
+    assert "214.800,00 euros" in text
+    assert "CSV" not in text and "FIRMADO" not in text
+    # kept (PyMuPDF's sorted text puts rotated words on separate lines, as it always did)
+    assert "Cabecera" in text and "girada" in text

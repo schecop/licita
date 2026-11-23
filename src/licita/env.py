@@ -23,6 +23,11 @@ def load_env(path: Path = Path(".env")) -> None:
             os.environ[key.strip()] = value.strip().strip("\"'")
 
 
+def optional(name: str, default: str) -> str:
+    """A non-secret setting from the environment (e.g. a provider's base URL), or `default`."""
+    return os.environ.get(name) or default
+
+
 def require(name: str) -> str:
     value = os.environ.get(name, "")
     if not value:

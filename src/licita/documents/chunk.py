@@ -29,6 +29,7 @@ are re-joined into paragraphs.
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
@@ -61,6 +62,30 @@ class Chunk:
     page: int
     text: str
     section: str = ""  # heading path in force where the chunk starts; "" before the first
+    # a block that runs over pages (licita.documents.blocks): (offset in `text`, page) where each
+    # later page starts; empty for a one-page chunk
+    page_breaks: tuple[tuple[int, int], ...] = ()
+
+    @property
+    def pages(self) -> tuple[int, ...]:
+        return (self.page, *(p for _, p in self.page_breaks))
+
+    def page_of(self, quote: str) -> int:
+        """The page a quote of this chunk is on: the page whose part holds it, or, for a quote
+        that runs over a page break, the page where it starts."""
+        if not self.page_breaks:
+            return self.page
+        from licita.extract.citations import quote_in  # citations imports this module
+
+        starts = [0, *(o for o, _ in self.page_breaks), len(self.text)]
+        parts = [self.text[a:b] for a, b in itertools.pairwise(starts)]
+        for i, part in enumerate(parts):
+            if quote_in(quote, part):
+                return self.pages[i]
+        for i in range(len(parts) - 1):
+            if quote_in(quote, parts[i] + " " + parts[i + 1]):
+                return self.pages[i]
+        return self.page
 
     @property
     def indexed(self) -> str:
@@ -68,9 +93,11 @@ class Chunk:
         return f"{self.section}\n{self.text}" if self.section else self.text
 
     def render(self) -> str:
-        """How a model reads it: id and page to cite, the section as context, then the text."""
+        """How a model reads it: id and page(s) to cite, the section as context, then the text."""
         section = f"Sección: {self.section}\n" if self.section else ""
-        return f"[{self.id}] ({self.doc}, pág. {self.page})\n{section}{self.text}"
+        last = self.pages[-1]
+        where = f"pág. {self.page}" if last == self.page else f"págs. {self.page}-{last}"
+        return f"[{self.id}] ({self.doc}, {where})\n{section}{self.text}"
 
 
 def _title(text: str) -> bool:

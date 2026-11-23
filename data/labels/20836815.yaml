@@ -5,12 +5,12 @@ status: done
 labelled_by: claude-opus-5-5
 labelled_on: 2026-11-22
 checked_by: pablo
-decision: go
+decision: no_go
 deciding_clause:
   doc: PCAP
-  page: 8
-  quote: El importe mínimo acumulado sin IVA de dichos trabajos en el mejor de los tres últimos años
-    será igual o superior a 106.903,65 €
+  page: 9
+  quote: se compromete a adscribir a la ejecución del contrato los medios personales relacionados
+    a continuación
 fields:
   economic_solvency:
     value:
@@ -150,7 +150,10 @@ fields:
     checked: corrected
     confidence: high
     note: 'New field (22 Nov), no draft. '
-notes: 'Decision go: within budget (VE 503k <= 600k), Barcelona, the core of the company (data engineering,
+notes: 'Decision changed go -> no_go (Pablo, 23 Nov): the PCAP binds the bidder to assign 7 named profiles
+  (p9-11), and the company told Licita it can put at most 6 people on one contract (fact staff.profiles,
+  max_people_per_contract = 6, answered 22 Nov after this label was made). The model''s no-go was right
+  against what we know of the company. Earlier reasoning, kept for the record. Decision go: within budget (VE 503k <= 600k), Barcelona, the core of the company (data engineering,
   BI, cloud). Solvency met with margin: turnover 1.4M vs 229k; similar services 900k vs 107k. Open
   points for a consultant, not blockers: the extra requirement of 2 Data Driven projects end to end
   + 2 data-platform maintenance services in 3 years (plausible for this company, but the profile does

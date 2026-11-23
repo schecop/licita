@@ -20,6 +20,12 @@ Value rules: amounts within 0.5% (or 1 €); solvency criteria matched one to on
 amount (or multiple and base), with the same any_of; certifications as sets of normalised keys
 (the 4-5 digit number, or ENS with its category); classification required or not; free text
 (object, staff) is scored on presence only: whether the model found it where the label says.
+
+Every wrong field gets a cause (audit, 22 Nov), because each cause has a different fix:
+- retrieval: the labelled quote was in no chunk the field's group was shown: no prompt fixes it;
+- reading: the quote was shown and the model got the value wrong (or said not found);
+- invented: the pliego does not ask for it (label "absent" or waived) and the model reported one;
+- unlocatable: the labelled quote is in no chunk at all (chunking, PDF text or the label's quote).
 """
 
 from __future__ import annotations
@@ -51,6 +57,7 @@ class FieldScore:
     gold: Any
     predicted: Any
     model_check: str
+    cause: str | None = None  # why it is wrong (module docstring); None when right
 
 
 @dataclass(frozen=True)
@@ -154,6 +161,9 @@ def score_tender(
 ) -> TenderScore:
     """`chunks`: every chunk of the tender's pliegos, by id, as the analysis made them."""
     hits = {g: {h["chunk"] for h in hs} for g, hs in analysis.get("hits", {}).items()}
+    # stopped before extraction (a feed rule, no documents): its fields say nothing about
+    # retrieval or reading, and they are left out of the field accuracies
+    extracted = bool(analysis.get("fields"))
     fields, unlocatable = [], []
     for name, gold in label.fields.items():
         pred = analysis.get("fields", {}).get(name, {"value": None, "check": "missing"})
@@ -164,21 +174,23 @@ def score_tender(
             holding = {
                 cid
                 for cid, c in chunks.items()
-                if c.doc == w.doc and c.page == w.page and quote_in(w.quote, c.text)
+                if c.doc == w.doc and w.page in c.pages and quote_in(w.quote, c.text)
             }
             if holding:
                 retrieved = bool(holding & hits.get(GROUP_OF.get(name, ""), set()))
             else:
                 unlocatable.append(name)
+        correct = value_correct(name, gold, pred.get("value"), pred.get("check", "missing"))
         fields.append(
             FieldScore(
                 name,
-                value_correct(name, gold, pred.get("value"), pred.get("check", "missing")),
+                correct,
                 located,
                 retrieved,
                 gold.value,
                 pred.get("value"),
                 pred.get("check", "missing"),
+                None if correct else miss_cause(gold, retrieved) if extracted else NOT_EXTRACTED,
             )
         )
     o = analysis["outcome"]
@@ -195,6 +207,18 @@ def score_tender(
         fields,
         unlocatable,
     )
+
+
+NOT_EXTRACTED = "not_extracted"
+
+
+def miss_cause(gold: FieldLabel, retrieved: bool | None) -> str:
+    """Why a wrong field is wrong: retrieval, reading, invented or unlocatable."""
+    if gold.absent:
+        return "invented"
+    if retrieved is None:
+        return "unlocatable"
+    return "reading" if retrieved else "retrieval"
 
 
 def wilson_lower(successes: int, n: int, z: float = 1.96) -> float:
@@ -257,7 +281,14 @@ class Report:
     def field_table(self) -> dict[str, dict[str, Any]]:
         out: dict[str, dict[str, Any]] = {}
         for name in dict.fromkeys(f.name for s in self.scores for f in s.fields):
-            fs = [f for s in self.scores for f in s.fields if f.name == name]
+            fs = [
+                f
+                for s in self.scores
+                for f in s.fields
+                if f.name == name and f.cause != NOT_EXTRACTED
+            ]
+            if not fs:
+                continue
             loc = [f.located for f in fs if f.located is not None]
             ret = [f.retrieved for f in fs if f.retrieved is not None]
             out[name] = {
@@ -267,6 +298,17 @@ class Report:
                 "retrieved": sum(ret) / len(ret) if ret else None,
                 "retrieved_n": len(ret),
             }
+        return out
+
+    def causes(self) -> dict[str, dict[str, int]]:
+        """Field -> cause -> number of wrong values, plus a TOTAL row."""
+        out: dict[str, dict[str, int]] = {}
+        for s in self.scores:
+            for f in s.fields:
+                if f.cause:
+                    for key in (f.name, "TOTAL"):
+                        row = out.setdefault(key, {})
+                        row[f.cause] = row.get(f.cause, 0) + 1
         return out
 
     def summary(self) -> dict[str, Any]:

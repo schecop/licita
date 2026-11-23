@@ -63,6 +63,27 @@ class FieldGroup:
     # extra (query, k) searches for fields one group query misses; their chunks are added to the
     # group's (FIELD_QUERIES below, measured with scripts/retrieval_eval.py)
     extra: tuple[tuple[str, int], ...] = ()
+    # what each search looks for, as the reranker reads it: one instruction per search, the
+    # group query's first, then one per `extra`. BM25 and embeddings score query and passage
+    # apart; the reranker reads them together, so it can tell a required certification from
+    # one that only scores points
+    rerank: tuple[str, ...] = ()
+    # small-to-big for this group: search chunks, read their parent blocks (config
+    # analysis.parent_*). On only for solvency (23 Nov, ADR-0006): its clauses put the condition,
+    # the amount and the "o bien" apart, and blocks raised technical solvency 56% -> 72% dev,
+    # 60% -> 70% heldout; for place and duration they added look-alike text and lost points
+    read_blocks: bool = False
+
+    def searches(self) -> list[tuple[str, int, str]]:
+        """(query, k without a reranker, rerank instruction) for each search, in order."""
+        queries = [(self.query, 0), *self.extra]
+        instructions = self.rerank or tuple(q for q, _ in queries)
+        if len(instructions) != len(queries):
+            raise ValueError(
+                f"group {self.name}: {len(queries)} searches, "
+                f"{len(instructions)} rerank instructions"
+            )
+        return [(q, k, i) for (q, k), i in zip(queries, instructions, strict=True)]
 
 
 GROUPS: tuple[FieldGroup, ...] = (
@@ -99,6 +120,12 @@ GROUPS: tuple[FieldGroup, ...] = (
                 4,
             ),
         ),
+        rerank=(
+            "Cláusula que fija el presupuesto base de licitación y el valor estimado del "
+            "contrato, con sus importes en euros.",
+            "Cláusula que fija la duración o plazo de ejecución del contrato y sus posibles "
+            "prórrogas.",
+        ),
     ),
     FieldGroup(
         "deadline",
@@ -111,6 +138,7 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "Madrid; 23:59 si no se indica hora).",
             ),
         ),
+        rerank=("Fecha y hora límite de presentación de ofertas.",),
     ),
     FieldGroup(
         "solvency",
@@ -156,6 +184,33 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "el pliego dice que no se exige.",
             ),
         ),
+        # two searches worded like the clauses they look for: technical solvency 62% -> 88% of
+        # labelled quotes retrieved on dev, 80% -> 100% on heldout; certifications 25% -> 50% on
+        # heldout; all fields 83% -> 86% dev, 82% -> 87% heldout (scripts/retrieval_eval.py,
+        # 22 Nov). The gain is the extra searches, not the embedder: OpenAI embeddings with the
+        # same searches scored 90% dev but 81% heldout
+        (
+            (
+                "Para acreditar la solvencia técnica el licitador deberá haber ejecutado servicios "
+                "de igual o similar naturaleza por un importe anual acumulado igual o superior a "
+                "euros.",
+                4,
+            ),
+            (
+                "El licitador deberá estar en posesión de la certificación ISO 27001 o de la "
+                "conformidad con el Esquema Nacional de Seguridad de categoría media.",
+                4,
+            ),
+        ),
+        rerank=(
+            "Requisitos de solvencia económica y financiera y de solvencia técnica o profesional "
+            "que el licitador debe acreditar para poder participar.",
+            "Importe mínimo de servicios similares que el licitador debe haber ejecutado para "
+            "acreditar su solvencia técnica.",
+            "Certificaciones (ISO, Esquema Nacional de Seguridad) que el licitador debe poseer "
+            "para poder participar; no las que solo puntúan como criterio de adjudicación.",
+        ),
+        read_blocks=True,
     ),
     FieldGroup(
         "award",
@@ -179,6 +234,7 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "primer criterio.",
             ),
         ),
+        rerank=("Criterios de adjudicación y su ponderación en puntos.",),
     ),
     # what the contract is and who must work on it: the decision weighs both against the
     # company ("objeto ajeno a su actividad", a team it cannot field); the feed only has a title
@@ -231,6 +287,14 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "titulación",
                 4,
             ),
+        ),
+        rerank=(
+            "Objeto del contrato y alcance de las prestaciones.",
+            "Frase que define el objeto del contrato.",
+            "Lugar donde se prestará el servicio: instalaciones del cliente, del adjudicatario o "
+            "en remoto, y la presencia exigida.",
+            "Medios personales que el licitador debe adscribir al contrato: perfiles, titulación "
+            "y experiencia mínima.",
         ),
     ),
 )

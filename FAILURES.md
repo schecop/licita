@@ -4,7 +4,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 
 **Classes:** ingestion · PDF parsing · retrieval · extraction · rules · model · labels · front
 
-**Summary by class:** ingestion 4 · rules 6 · PDF parsing 3 · extraction 5 · model 4 · labels 1
+**Summary by class:** ingestion 4 · rules 6 · PDF parsing 4 · extraction 6 · model 5 · labels 2
 
 <!-- Template:
 ## YYYY-MM-DD · <short title>
@@ -14,6 +14,34 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Fix:**
 - **Regression test / eval case:**
 -->
+
+## 2026-11-23 · A gold label older than what we learned about the company
+- **Symptom:** Zona Franca (20836815) labelled go; the model said no-go, "the pliego binds the bidder to 7 profiles and the company can put at most 6 people on one contract".
+- **Found by:** reviewing the decisions still wrong after the retrieval changes (docs/experiments.md, E11); Pablo checked the 7 profiles in the PCAP.
+- **Root cause (labels):** the label was made on 22 Nov before the company answered "A un mismo contrato podemos dedicar 6" (fact `staff.profiles.max_people_per_contract`, from the simulated company). Labels are judged against what Licita knows about the company, so a label can go stale when a fact arrives.
+- **Fix:** label changed to no_go (Pablo, 23 Nov), deciding clause PCAP p9 (the commitment to assign the listed staff), the reason in its notes.
+- **Regression test / eval case:** 20836815; when a fact changes, the labels whose notes depend on it should be re-read (not automated yet).
+
+## 2026-11-23 · A vertical signature stamp interleaved into the clauses' text
+- **Symptom:** 20906490 went to review by code, "solvency not established: economic_solvency (bad_quote)", although the model read the amount right (214,800 €).
+- **Found by:** printing the block's text around the amount: "...referido al mejor ejercicio dentro de      esta de      los tres últimos disponibles importe igual o superior a 214.800,00 €. Se 2026-11-12". The model quoted the clean sentence, which was not in the polluted text.
+- **Root cause (PDF parsing):** the e-signature stamp printed vertically in the left margin ("FIRMADO", signer with date and time, "Puede comprobar la autenticidad de esta copia mediante CSV: ..."; PyMuPDF line direction (0, -1), x 1-22 pt on a 595 pt page). Sorted reading order merges its words into the body's lines; the repeated-line filter only caught it when it fell on lines of its own. 421 of 1,616 pages in 14 of the labelled documents carried it.
+- **Fix:** `read_pdf` reads each page clipped to its body: rotated text inside a band of 12% of the width at the left or right edge is left out; rotated text in the body (a table's vertical header) is kept. Every labelled quote still matches the cleaned text.
+- **Regression test / eval case:** `tests/test_documents.py::test_a_vertical_margin_stamp_is_left_out_but_rotated_body_text_is_kept` (a synthetic PDF with a margin stamp and a rotated body header); 20906490 economic solvency.
+
+## 2026-11-23 · Block ids shortened by the model: right values, every citation unknown
+- **Symptom:** in the small-to-big comparison (`scripts/blocks_extraction_eval.py`) extraction over parent blocks scored 68% dev and 39% heldout against 81% / 86% over chunks; `estimated_value_eur` 10% on heldout.
+- **Found by:** one heldout tender (20957105) extracted again with every field's check printed: the values were right (110,050 €, 1,226,050 €), the checks `unknown_chunk`. The model cited `"b8"` for `"PPT:b8"`.
+- **Root cause (extraction):** block ids (`<doc>:b<n>`) read like a document prefix plus the "real" id, and the model dropped the prefix; chunk ids (`PCAP:p6:1`) do not invite it. An unknown id voids the value, so a citation-format slip looked like a reading failure.
+- **Fix:** `check_field` resolves a shortened id when exactly one chunk's id ends with it and its text holds the quote; the quote is still checked by code (ADR-0001), and an ambiguous or unmatched id stays `unknown_chunk`. The comparison is re-run after the fix.
+- **Regression test / eval case:** `tests/test_citations.py::test_a_shortened_chunk_id_resolves_only_when_one_chunk_holds_the_quote`.
+
+## 2026-11-22 · The prompt cache missed: each field group sends a different tool
+- **Symptom:** the whole-pliego experiment (`scripts/full_context_eval.py`) cost $0.54, not the $0.33 planned: cache reads equalled cache writes (2.79M each), when one write per tender should feed four reads.
+- **Found by:** the run's own cache counters (`usage.cache_read_input_tokens` per call, summed per arm).
+- **Root cause (model):** the cache is a prefix in the order tools → system → messages, and each field group defines its own `record_fields` schema, so the five groups never share a prefix. The only reads were repeat 2 reusing repeat 1's cache for the same group. The breakpoint on the pliego was right; the tools before it differed.
+- **Fix:** documented on `extract_group` (`cache` needs the same tool list in every call: send all groups' tools, or one schema). Not built: the experiment showed whole-pliego extraction is not better than RAG (81.1% vs 83.9% on 9 tenders), so the path was not adopted.
+- **Regression test / eval case:** the experiment prints cache read/write per arm; a shared-context run whose reads are not ~(groups - 1) x its writes is this bug.
 
 ## 2026-11-22 · A false no-go by code on a box nobody ticked
 - **Symptom:** MAZ (20823692) got an automatic no-go: "insurance €609,565 (1 x estimated_value): company €600,000 [fail]". The pliego's Anexo IV lists three economic solvency means with boxes; only a) turnover is ticked (rendered p27). The decision (no-go) happens to be right, for other reasons (a health-degree consultant, healthcare track record).

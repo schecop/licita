@@ -69,7 +69,9 @@ class OpenAICompatClient:
         wire: list[dict[str, Any]] = [{"role": "system", "content": system}]
         for m in messages:
             if isinstance(m, UserMessage):
-                wire.append({"role": "user", "content": m.content})
+                # OpenAI-style endpoints cache long prefixes on their own: no marker to send
+                text = f"{m.cached_prefix}\n\n{m.content}" if m.cached_prefix else m.content
+                wire.append({"role": "user", "content": text})
             elif isinstance(m, AssistantMessage):
                 wire.append(m.raw if m.provider == self.provider and m.raw else _assistant(m))
             elif isinstance(m, ToolResults):
@@ -111,6 +113,7 @@ class OpenAICompatClient:
             except ValueError:
                 calls.append(ToolCall(call["id"], call["function"]["name"], {}, text))
         usage = body.get("usage") or {}
+        cached = int((usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0)
         stop = _STOPS.get(choice.get("finish_reason") or "", "end")
         if calls:
             stop = "tool_use"  # some compatible endpoints report "stop" alongside tool calls
@@ -120,9 +123,11 @@ class OpenAICompatClient:
         return LLMResponse(
             message=AssistantMessage(content, calls, self.provider, raw),
             stop=stop,
-            input_tokens=int(usage.get("prompt_tokens", 0)),
+            # prompt_tokens includes the cached ones; split them out, as Anthropic reports them
+            input_tokens=int(usage.get("prompt_tokens", 0)) - cached,
             output_tokens=int(usage.get("completion_tokens", 0)),
             latency_ms=latency_ms,
+            cache_read_tokens=cached,
         )
 
     async def complete(

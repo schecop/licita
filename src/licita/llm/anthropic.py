@@ -67,10 +67,23 @@ class AnthropicClient:
         wire: list[dict[str, Any]] = []
         for m in messages:
             if isinstance(m, UserMessage):
-                wire.append({"role": "user", "content": m.content})
+                if m.cached_prefix:
+                    # the breakpoint closes the shared part: tools + system + prefix are cached,
+                    # the request-specific text after it is not
+                    content: Any = [
+                        {
+                            "type": "text",
+                            "text": m.cached_prefix,
+                            "cache_control": {"type": "ephemeral"},
+                        },
+                        {"type": "text", "text": m.content},
+                    ]
+                else:
+                    content = m.content
+                wire.append({"role": "user", "content": content})
             elif isinstance(m, AssistantMessage):
-                content = m.raw if m.provider == self.provider and m.raw else _blocks(m)
-                wire.append({"role": "assistant", "content": content})
+                blocks = m.raw if m.provider == self.provider and m.raw else _blocks(m)
+                wire.append({"role": "assistant", "content": blocks})
             elif isinstance(m, ToolResults):
                 wire.append(
                     {
@@ -115,6 +128,8 @@ class AnthropicClient:
             input_tokens=int(usage.get("input_tokens", 0)),
             output_tokens=int(usage.get("output_tokens", 0)),
             latency_ms=latency_ms,
+            cache_write_tokens=int(usage.get("cache_creation_input_tokens") or 0),
+            cache_read_tokens=int(usage.get("cache_read_input_tokens") or 0),
         )
 
     async def complete(

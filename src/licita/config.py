@@ -67,7 +67,18 @@ class AnalysisConfig(_Strict):
 
     pliegos_dir: Path = Path("data/pliegos")  # <entry number>/*.pdf, downloaded in a browser
     chunk_max_chars: int = Field(default=1200, ge=200)
-    top_k: int = Field(default=8, ge=1)  # chunks per field group sent to the model
+    top_k: int = Field(default=8, ge=1)  # chunks per group query when there is no reranker
+    # with a reranker (llm.rerank): each search takes this many hybrid candidates and keeps
+    # `rerank_keep`. Measured 22 Nov (scripts/retrieval_eval.py --sweep): 20 candidates hold the
+    # labelled clause 99-100% of the time; keeping 6 per search retrieves 94% dev / 96% heldout
+    # with ~56 chunks per tender (8: 94% / 97% with 73; 4: 93% / 91% with 39)
+    rerank_candidates: int = Field(default=20, ge=1)
+    rerank_keep: int = Field(default=6, ge=1)
+    # small-to-big (licita.documents.blocks, ADR-0006): the groups with `read_blocks` (solvency)
+    # search small chunks and read their parent blocks of up to this many tokens (0: off),
+    # `parent_keep` blocks per search: 3 blocks match 6 chunks' recall (94% dev / 96% heldout)
+    parent_max_tokens: int = Field(default=2000, ge=0)
+    parent_keep: int = Field(default=3, ge=1)
     # output token caps: on the first real run 7 of 48 calls hit 1,500 / 1,000 and lost their
     # tool call (FAILURES.md, 2026-11-20); a cut call is reported as "truncated", never guessed
     extraction_max_tokens: int = Field(default=4096, ge=256)

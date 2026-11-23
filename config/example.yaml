@@ -23,6 +23,22 @@ llm:
     model: claude-haiku-5-5
     usd_per_mtok_in: "0.10"
     usd_per_mtok_out: "0.50"
+  embeddings:    # the dense half of hybrid retrieval (BM25 + this, fused by rank); vectors cached in
+                 # data/embeddings.db. Chosen 22 Nov with scripts/retrieval_eval.py: voyage-4 beat
+                 # the hashing placeholder on dev and heldout, OpenAI text-embedding-3-small did not.
+                 # List price (docs.voyageai.com, 22 Nov); the first 200M tokens per account are
+                 # free, so the ledger over-counts. Atlas keys need VOYAGE_BASE_URL (.env.example).
+                 # provider "hashing" = the free offline placeholder (tests use it)
+    provider: voyage
+    model: voyage-4
+    usd_per_mtok_in: "0.06"
+    usd_per_mtok_out: "0"
+  rerank:        # reorders each search's 20 hybrid candidates and keeps 6 (analysis.rerank_*):
+                 # retrieval 88% -> 94% dev, 86% -> 96% heldout. Remove this entry to run without
+    provider: voyage
+    model: rerank-2.5
+    usd_per_mtok_in: "0.05"
+    usd_per_mtok_out: "0"
   coach:         # edits the extraction prompt from eval failures (2nd pass of the coach)
     provider: anthropic
     model: claude-sonnet-5-5
