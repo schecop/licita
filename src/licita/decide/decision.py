@@ -32,6 +32,7 @@ from licita.documents.chunk import Chunk
 from licita.extract.citations import Citation, FieldResult, check_field
 from licita.knowledge import Fact, FactKey
 from licita.llm.base import LLMClient, ToolSpec, UserMessage
+from licita.llm.schema import closed
 from licita.profile import CompanyProfile
 
 TOOL = "decide"
@@ -43,7 +44,8 @@ def decision_schema(keys: Sequence[str]) -> dict[str, Any]:
     decisions = ["go", "no_go", "needs_info"] if keys else ["go", "no_go"]
     properties: dict[str, Any] = {
         "decision": {"type": "string", "enum": decisions},
-        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        # 0-1, said in the prompt and clamped by code: strict tool use rejects minimum/maximum
+        "confidence": {"type": "number"},
         "reason": {"type": "string"},
         "chunk_id": {"type": ["string", "null"]},
         "quote": {"type": ["string", "null"]},
@@ -60,11 +62,13 @@ def decision_schema(keys: Sequence[str]) -> dict[str, Any]:
                 "required": ["key", "why"],
             },
         }
-    return {
-        "type": "object",
-        "properties": properties,
-        "required": ["decision", "confidence", "reason", "chunk_id", "quote"],
-    }
+    return closed(
+        {
+            "type": "object",
+            "properties": properties,
+            "required": ["decision", "confidence", "reason", "chunk_id", "quote"],
+        }
+    )
 
 
 DecidedBy = Literal["rules", "requirements", "model", "none"]
@@ -210,7 +214,7 @@ async def model_decision(
     response = await llm.complete(
         system=system,
         messages=[UserMessage(request)],
-        tools=[ToolSpec(TOOL, "Registra la decisión con su cita.", schema)]
+        tools=[ToolSpec(TOOL, "Registra la decisión con su cita.", schema, strict=True)]
         if mode == "tool"
         else [],
         max_tokens=max_tokens,

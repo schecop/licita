@@ -24,6 +24,8 @@ Check = Literal[
     "unknown_chunk",
     "bad_quote",
     "truncated",  # the model's answer was cut at max_tokens: nothing it said is used
+    "refused",  # the model declined the extraction call
+    "no_answer",  # text instead of the tool call, or arguments that do not parse
 ]
 
 

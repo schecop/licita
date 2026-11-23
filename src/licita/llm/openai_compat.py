@@ -93,6 +93,7 @@ class OpenAICompatClient:
                         "name": t.name,
                         "description": t.description,
                         "parameters": t.input_schema,
+                        **({"strict": True} if t.strict else {}),
                     },
                 }
                 for t in tools

@@ -4,7 +4,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 
 **Classes:** ingestion · PDF parsing · retrieval · extraction · rules · model · labels · front
 
-**Summary by class:** ingestion 4 · rules 6 · PDF parsing 4 · extraction 7 · model 5 · labels 2
+**Summary by class:** ingestion 4 · rules 6 · PDF parsing 4 · extraction 8 · model 5 · labels 2
 
 <!-- Template:
 ## YYYY-MM-DD · <short title>
@@ -14,6 +14,13 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Fix:**
 - **Regression test / eval case:**
 -->
+
+## 2026-11-23 · Strict tool use rejected a nullable enum (HTTP 400)
+- **Symptom:** the first live extraction with `strict: true` failed: "Enum value 'annual_value' does not match declared type ['string', 'null']".
+- **Found by:** one live tender analysed on purpose before any batch (the unit tests passed: they cannot compile a grammar).
+- **Root cause (extraction):** the solvency `base` was a type list with an enum holding `None`; the strict compiler takes an enum under one type only. The other limit it would have hit: 19 union-typed parameters in the solvency group, cap 16.
+- **Fix:** `base` as `anyOf` [string enum, null]; `chunk_id` and `quote` plain strings ("" = no citation): 19 → 11 unions.
+- **Regression test / eval case:** tests/test_strict_schemas.py: every tool schema closed, ≤16 unions, no unsupported keywords, no enum under a type list.
 
 ## 2026-11-23 · A richer solvency schema cut 6 of 20 extractions at max_tokens
 - **Symptom:** after solvency became nested requirements with a `text` per criterion, decisions fell from 95% to 60%: 6 tenders ended in review "solvency not established (truncated)".

@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
+from licita.documents.chunk import Chunk
+from licita.extract.citations import FieldResult, check_field
 from licita.extract.fields import FieldGroup, tool_schema
 from licita.llm.base import LLMClient, ToolSpec, UserMessage
 from licita.retrieval.hybrid import Hit
@@ -55,6 +57,9 @@ def _json_in(text: str) -> dict[str, Any] | None:
     return parsed if isinstance(parsed, dict) else None
 
 
+Failure = Literal["truncated", "refused", "no_answer"]
+
+
 async def extract_group(
     llm: LLMClient,
     system: str,
@@ -63,16 +68,24 @@ async def extract_group(
     mode: Literal["tool", "json"] = "tool",
     max_tokens: int = 1500,
     cache: bool = False,
-) -> dict[str, Any] | None:
-    """Raw fields as the model returned them; {} if it returned nothing usable; None if the
-    answer was cut at max_tokens (a cut tool call can still parse, with fields missing).
+) -> dict[str, Any] | Failure:
+    """Raw fields as the model returned them, or why there are none:
+    - "truncated": cut at max_tokens (a cut tool call can still parse, with fields missing);
+    - "refused": the model declined (stop_reason refusal);
+    - "no_answer": text instead of the tool call, or arguments that do not parse.
+    Before 23 Nov the last two came back as {}, and every field of the group read as "not found
+    in the pliego": a model failure passed for a fact about the tender (audit, 22 Nov).
 
     `cache`: the chunks go in the message's cached prefix, the field list after it. Worth it only
     when several groups get the same chunks (the whole pliego): the first call writes the cache,
     the others read it at a tenth of the price. Caveat (FAILURES.md, 22 Nov): the cached prefix is
     tools -> system -> messages, and each group's `record_fields` schema differs, so as written
     the groups do not share it; a shared context needs the same tool list in every call."""
-    tools = [ToolSpec(TOOL, f"Registra los campos del grupo {group.name}.", tool_schema(group))]
+    tools = [
+        ToolSpec(
+            TOOL, f"Registra los campos del grupo {group.name}.", tool_schema(group), strict=True
+        )
+    ]
     message = (
         UserMessage(render_fields(group, mode), cached_prefix=render_context(hits))
         if cache
@@ -85,8 +98,27 @@ async def extract_group(
         max_tokens=max_tokens,
     )
     if response.stop == "max_tokens":
-        return None
+        return "truncated"
+    if response.stop == "refusal":
+        return "refused"
     if mode == "tool":
         call = next((c for c in response.tool_calls if c.name == TOOL), None)
-        return dict(call.arguments) if call and not call.bad_arguments else {}
-    return _json_in(response.text) or {}
+        return dict(call.arguments) if call and not call.bad_arguments else "no_answer"
+    return _json_in(response.text) or "no_answer"
+
+
+def field_results(
+    groups: Sequence[FieldGroup],
+    raws: Sequence[dict[str, Any] | Failure],
+    chunks: Mapping[str, Chunk],
+) -> dict[str, FieldResult]:
+    """Every field of every group, its citation checked; a failed call marks its whole group."""
+    out: dict[str, FieldResult] = {}
+    for g, raw in zip(groups, raws, strict=True):
+        for f in g.fields:
+            out[f.name] = (
+                FieldResult(f.name, None, raw, None)
+                if isinstance(raw, str)
+                else check_field(f.name, raw.get(f.name), chunks)
+            )
+    return out

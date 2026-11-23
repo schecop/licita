@@ -15,7 +15,7 @@ import pytest
 from licita.config import AnalysisConfig, AppConfig, load_config
 from licita.extract.fields import GROUPS
 from licita.graph import Analysis, Deps, Event, analyse, stream
-from licita.llm.base import LLMResponse
+from licita.llm.base import AssistantMessage, LLMResponse
 from licita.llm.scripted import Request, ScriptedLLM, call, calls
 from licita.placsp.feed import MADRID, FeedPage, Tender
 from licita.profile import load_profile
@@ -358,6 +358,32 @@ def test_an_extraction_cut_at_max_tokens_is_truncated_not_not_found(
     assert f["budget_eur"].check == "verified"  # other groups are untouched
     assert (a.outcome.route, a.outcome.decided_by) == ("review", "requirements")
     assert "economic_solvency (truncated)" in a.outcome.reason
+
+
+@pytest.mark.parametrize("failure", ["refused", "no_answer"])
+@pytest.mark.usefixtures("with_pliego")
+def test_a_refusal_or_a_text_reply_is_a_model_failure_not_not_found(
+    cfg: AppConfig, policia: Tender, failure: str
+) -> None:
+    """Audit, 22 Nov: both came back as {}, so every field of the group read as "the pliego
+    does not say", and solvency "not found" is not enough to send a tender to review."""
+
+    def fail_on_solvency(req: Request) -> LLMResponse:
+        response = extractor(GOOD)(req)
+        if "economic_solvency" not in req.tools[0].input_schema["required"]:
+            return response  # type: ignore[no-any-return]
+        if failure == "refused":
+            return replace(response, stop="refusal")  # type: ignore[no-any-return]
+        text_only = AssistantMessage("No puedo extraer estos datos.", [], "scripted")
+        return replace(response, message=text_only, stop="end")  # type: ignore[no-any-return]
+
+    a = _run(_deps(cfg, ScriptedLLM([fail_on_solvency] * N), ScriptedLLM([])), policia)
+    f = a.state["fields"]
+    assert f["economic_solvency"].check == failure
+    assert f["classification"].check == failure  # the whole group
+    assert f["budget_eur"].check == "verified"
+    assert (a.outcome.route, a.outcome.decided_by) == ("review", "requirements")
+    assert f"economic_solvency ({failure})" in a.outcome.reason
 
 
 @pytest.mark.usefixtures("with_pliego")

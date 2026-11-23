@@ -17,6 +17,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from licita.llm.schema import closed
+
 NUMBER_OR_NULL: dict[str, Any] = {"type": ["number", "null"]}
 
 
@@ -31,9 +33,13 @@ def _solvency_schema(kinds: list[str]) -> dict[str, Any]:
             "text": {"type": "string"},
             "amount_eur": NUMBER_OR_NULL,
             "multiple": NUMBER_OR_NULL,
+            # anyOf, not a type list with an enum: strict mode rejects that pairing ("Enum value
+            # 'annual_value' does not match declared type ['string', 'null']", HTTP 400, 23 Nov)
             "base": {
-                "type": ["string", "null"],
-                "enum": ["annual_value", "estimated_value", "budget", None],
+                "anyOf": [
+                    {"type": "string", "enum": ["annual_value", "estimated_value", "budget"]},
+                    {"type": "null"},
+                ]
             },
         },
         "required": ["kind", "text", "amount_eur", "multiple", "base"],
@@ -358,21 +364,26 @@ GROUPS: tuple[FieldGroup, ...] = (
 
 
 def tool_schema(group: FieldGroup) -> dict[str, Any]:
-    """JSON Schema of the `record_fields` tool for one group: {field: {value, chunk_id, quote}}."""
-    return {
-        "type": "object",
-        "properties": {
-            f.name: {
-                "type": "object",
-                "description": f.description,
-                "properties": {
-                    "value": f.value_schema,
-                    "chunk_id": {"type": ["string", "null"]},
-                    "quote": {"type": ["string", "null"]},
-                },
-                "required": ["value", "chunk_id", "quote"],
-            }
-            for f in group.fields
-        },
-        "required": [f.name for f in group.fields],
-    }
+    """JSON Schema of the `record_fields` tool for one group: {field: {value, chunk_id, quote}},
+    closed for strict tool use. chunk_id and quote are plain strings, "" when there is nothing to
+    cite: as nullable they put the solvency group at 19 union-typed parameters, over strict
+    mode's cap of 16 (licita.llm.schema); the citation check reads "" as no citation."""
+    return closed(
+        {
+            "type": "object",
+            "properties": {
+                f.name: {
+                    "type": "object",
+                    "description": f.description,
+                    "properties": {
+                        "value": f.value_schema,
+                        "chunk_id": {"type": "string"},
+                        "quote": {"type": "string"},
+                    },
+                    "required": ["value", "chunk_id", "quote"],
+                }
+                for f in group.fields
+            },
+            "required": [f.name for f in group.fields],
+        }
+    )

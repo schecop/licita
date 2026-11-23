@@ -23,8 +23,8 @@ from typing import Any, Literal
 from licita.documents.chunk import Chunk
 from licita.evals.labels import Label
 from licita.evals.score import value_correct
-from licita.extract.citations import FieldResult, check_field
-from licita.extract.extractor import extract_group
+from licita.extract.citations import FieldResult
+from licita.extract.extractor import Failure, extract_group, field_results
 from licita.extract.fields import GROUPS, FieldGroup
 from licita.llm.base import LLMClient
 from licita.retrieval.hybrid import Hit
@@ -81,22 +81,14 @@ async def extract_fields(
     cache before the others read it; launched together, all of them would write it."""
     groups = [g for g in GROUPS if g.name in tender.hits]
 
-    def one(g: FieldGroup) -> Coroutine[Any, Any, dict[str, Any] | None]:
+    def one(g: FieldGroup) -> Coroutine[Any, Any, dict[str, Any] | Failure]:
         return extract_group(llm, prompt, g, tender.hits[g.name], mode, max_tokens, cache)
 
     if cache and groups:
         raws = [await one(groups[0]), *await asyncio.gather(*(one(g) for g in groups[1:]))]
     else:
         raws = list(await asyncio.gather(*(one(g) for g in groups)))
-    out: dict[str, FieldResult] = {}
-    for g, raw in zip(groups, raws, strict=True):
-        for f in g.fields:
-            out[f.name] = (
-                FieldResult(f.name, None, "truncated", None)
-                if raw is None
-                else check_field(f.name, raw.get(f.name), tender.chunks)
-            )
-    return out
+    return field_results(groups, raws, tender.chunks)
 
 
 def score_fields(tender: FrozenTender, fields: Mapping[str, FieldResult]) -> dict[str, bool]:

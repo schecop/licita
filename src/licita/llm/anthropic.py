@@ -108,7 +108,12 @@ class AnthropicClient:
         }
         if tools:
             body["tools"] = [
-                {"name": t.name, "description": t.description, "input_schema": t.input_schema}
+                {
+                    "name": t.name,
+                    "description": t.description,
+                    "input_schema": t.input_schema,
+                    **({"strict": True} if t.strict else {}),
+                }
                 for t in tools
             ]
         return body

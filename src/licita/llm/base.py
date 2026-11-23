@@ -23,6 +23,8 @@ class ToolSpec:
     name: str
     description: str
     input_schema: dict[str, Any]  # JSON Schema
+    # grammar-constrained arguments: the schema must be closed (licita.llm.schema.closed)
+    strict: bool = False
 
 
 @dataclass(frozen=True)

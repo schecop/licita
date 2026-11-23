@@ -36,8 +36,8 @@ from licita.documents.blocks import CHARS_PER_TOKEN, parent_blocks, parent_of
 from licita.documents.chunk import Chunk, chunk_pages
 from licita.documents.pdf import read_pdf
 from licita.documents.source import local_documents, tender_folder
-from licita.extract.citations import Citation, FieldResult, check_field
-from licita.extract.extractor import extract_group
+from licita.extract.citations import Citation, FieldResult
+from licita.extract.extractor import extract_group, field_results
 from licita.extract.fields import GROUPS, FieldGroup
 from licita.knowledge import Fact, FactKey
 from licita.llm.base import LLMClient
@@ -226,16 +226,7 @@ def _nodes(d: Deps) -> dict[str, Node]:
                 for g in GROUPS
             )
         )
-        fields = {
-            f.name: (
-                FieldResult(f.name, None, "truncated", None)
-                if raw is None
-                else check_field(f.name, raw.get(f.name), s["chunks"])
-            )
-            for g, raw in zip(GROUPS, raws, strict=True)
-            for f in g.fields
-        }
-        return {"fields": fields}
+        return {"fields": field_results(GROUPS, raws, s["chunks"])}
 
     async def requirements(s: TenderState) -> dict[str, Any]:
         reqs = check_requirements(s["fields"], d.profile, s["tender"])
