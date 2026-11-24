@@ -93,8 +93,19 @@ class AnalysisConfig(_Strict):
     reading_xml: bool = True
     # 2,048 cut a decision that wrote a page of reasoning (20571167, 22 Nov): 4,096 + a short reason
     decision_max_tokens: int = Field(default=4096, ge=256)
-    # PLACEHOLDER until the evals: the confidence at which auto-accepted decisions reach >= 95%
-    # precision (CLAUDE.md: the threshold comes from the evals, never by eye)
+    # reasons for and against before the verdict (E18, on since 24 Nov): the one labelled go the
+    # base lost in 1 of 3 repeats (Calp) came out go in 3 of 3; prompts/decision.md is written
+    # for it (the old one: decision_plain.md, with this off)
+    decision_weigh: bool = True
+    # each reason against with its clause and company fact; a no-go with one proven excluding
+    # requirement discards whatever its confidence (E19, on since 24 Nov: at 0.90, outcome
+    # accuracy 43% -> 80% over 3 repeats, no labelled go lost; prompts/decision.md is written
+    # for it, the E18 prompt is decision_weigh.md)
+    decision_evidence: bool = True
+    # the confidence a model no-go needs to discard the tender (24 Nov: nobody reviews by hand).
+    # 0.90, Pablo's choice on the E17/E18 curves: no labelled go lost at any threshold >= 0.70
+    # with weigh, but only 2 labelled gos; 0.90 keeps a wide margin and costs the company
+    # reading (~10 of 20 candidates were no-gos). Raise the confidence, not lower the bar.
     cascade_threshold: float = Field(default=0.9, ge=0, le=1)
 
 

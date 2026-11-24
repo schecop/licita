@@ -102,7 +102,7 @@ def test_questions_lists_the_queue_and_what_is_known(
     assert main(["questions"], cfg=cfg) == 0  # first run: taxonomy + onboarding seeded
     out = capsys.readouterr().out
     assert "no open questions" in out
-    assert "2 facts known" in out and "tech.stack (incomplete)" in out
+    assert "3 facts known" in out and "tech.stack (incomplete)" in out
     ks = KnowledgeStore(cfg.placsp.db_path)
     open_question(ks, cfg.knowledge.company_id, "delivery.onsite", "20957352")
     open_question(ks, cfg.knowledge.company_id, "delivery.onsite", "20913966")
@@ -111,4 +111,4 @@ def test_questions_lists_the_queue_and_what_is_known(
     out = capsys.readouterr().out
     assert "#1 [open] delivery.onsite · 2 pliego(s)" in out
     assert "¿En qué provincias" in out
-    assert "2 facts known" in out  # the seed was not loaded twice
+    assert "3 facts known" in out  # the seed was not loaded twice

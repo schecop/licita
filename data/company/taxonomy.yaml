@@ -179,3 +179,39 @@ commercial.terms:
         description: si iría en UTE o subcontrataría parte de un contrato
       extra: {type: object}
     required: [min_hourly_rate_eur, min_contract_eur]
+
+finance.solvency:
+  kind: capability
+  description: Las cifras de solvencia de la empresa (volumen de negocios, patrimonio, seguro, plantilla, certificaciones, ENS, clasificación).
+  question: >-
+    ¿Cuál fue el volumen anual de negocios de su empresa en el mejor de los tres últimos ejercicios,
+    su patrimonio neto al cierre del último, y el importe asegurado de su seguro de responsabilidad
+    civil profesional? ¿Cuántas personas tiene en plantilla, qué certificaciones tiene la empresa
+    (ISO, ENS y categoría) y si tiene clasificación de contratista del Estado?
+  schema:
+    type: object
+    properties:
+      annual_turnover_eur:
+        type: number
+        description: el volumen anual de negocios del mejor de los tres últimos ejercicios, sin IVA
+      net_worth_eur:
+        type: [number, "null"]
+        description: el patrimonio neto al cierre del último ejercicio
+      professional_liability_insurance_eur:
+        type: [number, "null"]
+        description: el importe asegurado del seguro de responsabilidad civil profesional
+      staff:
+        type: integer
+        description: el número de personas en plantilla
+      certifications:
+        type: array
+        items: {type: string}
+        description: las certificaciones de la empresa (ISO 9001, ISO/IEC 27001...)
+      ens_level:
+        type: [string, "null"]
+        description: la categoría del Esquema Nacional de Seguridad certificada (básico, medio, alto)
+      classification:
+        type: [string, "null"]
+        description: la clasificación de contratista del Estado, si la tiene
+      extra: {type: object}
+    required: [annual_turnover_eur, staff, certifications]

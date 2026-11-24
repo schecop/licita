@@ -20,7 +20,14 @@ from licita.documents.chunk import Chunk, chunk_pages
 from licita.documents.pdf import read_pdf
 from licita.documents.source import local_documents
 from licita.evals.labels import Split, load_labels
-from licita.evals.score import Report, TenderScore, report, score_tender
+from licita.evals.score import (
+    Report,
+    TenderScore,
+    report,
+    score_tender,
+    threshold_curve,
+    wilson_lower,
+)
 
 EVALS = Path("runs/evals")
 
@@ -44,7 +51,7 @@ def _pct(v: float | None) -> str:
     return "  —" if v is None else f"{v:4.0%}"
 
 
-def print_report(r: Report) -> None:
+def print_report(r: Report, production: float) -> None:
     s = r.summary()
     print(f"\n{s['tenders']} tenders · decision accuracy {_pct(s['decision_accuracy'])}")
     print(
@@ -57,15 +64,24 @@ def print_report(r: Report) -> None:
             f"{name:20} {f['n']:3}  {_pct(f['value'])}  {_pct(f['located'])}  "
             f"{_pct(f['retrieved'])} (n={f['retrieved_n']})"
         )
-    print("\ncascade (model decisions, cited)  threshold  auto  precision  to review")
+    print(
+        f"\nwhat the company sees ({s['labelled_go']} labelled go), by the confidence a model "
+        "no-go needs to discard"
+    )
+    print("threshold  lost go  discarded  candidates (no-go)  questions  accuracy")
     for p in r.curve:
-        mark = "  <= chosen" if p.threshold == r.threshold else ""
+        marks = []
+        if p.threshold == r.threshold:
+            marks.append("lowest that loses no go")
+        if p.threshold == production:
+            marks.append("in config")
         print(
-            f"{'':34}{p.threshold:9.2f}  {p.auto:4}  {_pct(p.precision):>9}  "
-            f"{p.review_share:9.0%}{mark}"
+            f"{p.threshold:9.2f}  {p.lost_go:7}  {p.discarded:9}  {p.candidates:10} "
+            f"({p.false_candidates:2})     {p.pending:9}  {_pct(p.accuracy):>8}"
+            + (f"   <= {', '.join(marks)}" if marks else "")
         )
     if r.threshold is None:
-        print("no threshold reaches the target precision with these labels")
+        print("no threshold keeps every labelled go: the gate fails at any threshold")
     causes = r.causes()
     if causes:
         kinds = ["retrieval", "reading", "invented", "unlocatable", "not_extracted"]
@@ -76,15 +92,17 @@ def print_report(r: Report) -> None:
         print(f"\nwarning: {s['unlocatable_quotes']} labelled quotes found in no chunk")
 
 
-def _tender_lines(scores: list[TenderScore]) -> None:
-    print("\ntender     gold   model         by            conf  wrong fields")
+def _tender_lines(scores: list[TenderScore], threshold: float) -> None:
+    """Each tender as the company sees it at the threshold in config (? = waiting for it)."""
+    print("\ntender     gold   model  company     by            conf  wrong fields")
     for t in scores:
         wrong = [f.name for f in t.fields if not f.correct]
-        mark = " " if t.decision_correct else "✗"
+        ok = t.outcome_correct(threshold)
+        mark = "?" if ok is None else " " if ok else "✗"
         conf = f"{t.confidence:.2f}" if t.confidence is not None else "  — "
         print(
-            f"{mark}{t.number}  {t.gold_decision:6} {t.decision or '—':6} {t.route:6} "
-            f"{t.decided_by:13} {conf}  {', '.join(wrong) or '-'}"
+            f"{mark}{t.number}  {t.gold_decision:6} {t.decision or '—':6} "
+            f"{t.status(threshold):11} {t.decided_by:13} {conf}  {', '.join(wrong) or '-'}"
         )
 
 
@@ -116,8 +134,17 @@ def run_eval(
     if not scores:
         return 0
     r = report(scores)
-    _tender_lines(scores)
-    print_report(r)
+    production = cfg.analysis.cascade_threshold
+    _tender_lines(scores, production)
+    print_report(r, production)
+    at = next(p for p in threshold_curve(scores, [production]) if p.threshold == production)
+    verdict = "PASSED" if at.passes_gate else f"FAILED: {at.lost_go} labelled go discarded"
+    low = wilson_lower(at.correct, at.n)
+    print(
+        f"\nGATE at the threshold in config ({production:.2f}): {verdict}\n"
+        f"outcome accuracy {_pct(at.accuracy)} ({at.correct}/{at.n}, Wilson low {_pct(low)}) · "
+        f"{at.pending} waiting for the company · {at.false_candidates} candidates were no-gos"
+    )
     EVALS.mkdir(parents=True, exist_ok=True)
     out = EVALS / f"eval-{split or 'all'}-{datetime.now(UTC):%Y%m%dT%H%M%S}.json"
     data: dict[str, Any] = {
@@ -125,9 +152,12 @@ def run_eval(
         "summary": r.summary(),
         "fields": r.field_table(),
         "causes": r.causes(),
-        "cascade": [asdict(p) | {"precision": p.precision} for p in r.curve],
+        "thresholds": [
+            asdict(p) | {"accuracy": p.accuracy, "passes_gate": p.passes_gate} for p in r.curve
+        ],
+        "production_threshold": production,
         "tenders": [asdict(t) for t in scores],
     }
     out.write_text(json.dumps(data, ensure_ascii=False, indent=1, default=str), "utf-8")
     print(f"\nsaved {out}")
-    return 0
+    return 0 if at.passes_gate else 1

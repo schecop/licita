@@ -132,6 +132,59 @@ How Licita got better, one question at a time: the hypothesis, the test, the num
 - **Decision (Pablo, 24 Nov):** status + XML on in production (`analysis.reading_status`, `reading_xml`; `prompts/extraction.md` is now the status prompt, the old one kept as `extraction_plain.md` for this experiment's base arm). Not for points, which it does not win, but for the boundary between instructions and pliego text and an explicit "not found" vs "not required" the review inbox can show; +$0.0004 per tender. Effort stays `medium`. Field descriptions rewritten in status terms; the coach measures with the production style. Checked live end to end on 20967808 (6 calls `tool_use`, cited no-go auto).
 - **Learned:** how the call is put (schema form, tags, the nulls' convention) is not where the remaining errors are; the model already read the structure right. What is left is the content of two fields, solvency's secondary criteria, which the coach and per-field examples target.
 
+## E16 · Where the errors really are, and a profile that lives (24 Nov)
+- **Question (Pablo):** "we have been trying things somewhat at random": what is failing, at the root?
+- **Reading every wrong field and requirement** (`licita eval --split all`, saved analyses, $0): 17 wrong fields (16 reading, 1 retrieval), 12 of them solvency. In almost all, the criterion that decides (amount, multiple, base) is right; the error is an extra requirement: a path for newly created companies taken as mandatory (3), execution conditions read as solvency (5), a commitment of staff (art. 76 LCSP) read as solvency or as required staff (3 + 2, and the labels disagree among themselves on it), one means split in several (3). Prompt changes in E13-E15 moved this boundary back and forth because it lives in prose, the schema has one box for it, and it is scored by set equality.
+- **The finding that mattered more:** the requirement checks read only `profile.yaml`; the company's answers reached the decision model as text, never the checks (FAILURES.md). Technical solvency was open in 18 of 19 tenders for want of a best-year figure the company had already given.
+- **Change:** a live profile (facts over the seed) for the requirements and the decision; the amount of similar services from the projects by year.
+- **Measured** (`scripts/requirements_replay.py`, $0): 15 of 18 open technical checks now read "amount met"; the remaining open is the real question, whether the projects are "similar" as each pliego defines it. No verdict changed, by design (never a pass on similarity). Effect on decisions: only through what the decision model reads; to measure with one re-decision of the 20 (~$0.06).
+- **Product facts settled with Pablo:** go tenders are few by nature (the needle), and losing one is the failure that matters: an auto-discarded go fails the system whatever the accuracy. The company's information is live, read and write, editable by the client at any time.
+
+## E17 · Nobody reviews: three outcomes, a gate, and where the funnel leaks (24 Nov)
+- **Decision (Pablo):** no human review. The company sees discarded (a cited no-go), candidate (any go, any no-go short of the threshold, any tender whose solvency could not be read) or a question to it. One labelled go discarded fails the system; the accuracy of the outcome is the headline number, with the candidates that were no-gos as its counterweight (discarding nothing passes the gate and brings back the haystack).
+- **Change:** `client_status` (licita.decide.decision), `status` saved in each analysis; `licita eval` scores the outcome per threshold and exits 1 when the threshold in config discards a labelled go. The old cascade (precision of auto-accepted decisions, share to review) is gone.
+- **Curve on the 20 saved analyses ($0):**
+
+| threshold to discard | lost go | discarded | candidates (were no-go) | questions | accuracy |
+|---|---|---|---|---|---|
+| 0.60 | **1** (Calp) | 16 | 2 (2) | 2 | 75% |
+| **0.70** | 0 | 15 | 3 (2) | 2 | **80%** |
+| 0.75 | 0 | 14 | 4 (3) | 2 | 75% |
+| 0.80 | 0 | 13 | 5 (4) | 2 | 70% |
+| 0.90 (config) | 0 | 8 | 10 (9) | 2 | 45% |
+
+- **Reading it:** the gate holds from 0.70 up; the margin is one tender (Calp's no-go at 0.60, the lowest right no-go at 0.70), and the confidence is the model's own word, unmeasured across repeats. Threshold not changed yet: Pablo decides, ideally after measuring decision variance.
+- **Funnel (`scripts/funnel_audit.py`, $0, 2,848 open tenders ingested 16-20 Nov, deadline left out):** 42 pass every rule; **41 more fail only the region rule** while passing CPV and budget (e.g. software development in Andalucía, RPA in Canarias, an API service in Andalucía). The region rule reads the buyer's NUTS as where the company must be, but the company works remotely and is restricted only on site (delivery.onsite). The CPV rule's drops looked right on a sample (hardware, licences, non-IT); budget drops are mostly > €600k, the company's own limit.
+
+## E18 · Reasons for and against before the verdict (24 Nov)
+- **Hypothesis (Pablo):** the model writes its tool call left to right in schema order (strict mode), and the schema put `decision` and `confidence` before `reason`: the reasons were written after the verdict and defended it (Calp: "no_go", 0.6, then "...por lo que la confianza es moderada"). Writing `a_favor` and `en_contra` (each a requirement the company fails or a judgement) first makes the verdict and the confidence rest on both sides.
+- **Test:** `scripts/decision_eval.py`, extraction frozen (saved fields, today's requirements and live profile), 15 tenders that reach the model (5 more decided by code, same in every arm), 3 repeats, Haiku 5.5, 8,192 max tokens for every arm (a weigh call was cut at 4,096 in a smoke run). Arms: base (production prompt) · weigh (only the order and the two lists) · weigh_asym (+ the cost of each error stated, "ante la duda, no descartes", and a judgement-only no-go capped at 0.8). $0.31 (+ $0.04 smoke run).
+- **Result** (mean of 3 repeats; lost go = worst repeat):
+
+| arm | thr 0.60: lost go / accuracy | thr 0.70 | thr 0.90 | Calp (go) over 3 repeats | $/call |
+|---|---|---|---|---|---|
+| base | **1** / 80% | 0 / 77% | 0 / 42% | needs_info, **no_go@0.60**, go | 0.0020 |
+| weigh | 0 / 75% | 0 / 73% | 0 / 43% | **go, go, go** | 0.0024 |
+| weigh_asym | 0 / 65% | 0 / 65% | 0 / 38% | go, go, go | 0.0025 |
+
+- **Reading it:** (1) the confidence is stable across repeats (±0.05 per tender): the spread is not the problem, the scale is: right no-gos sit at 0.60-0.90 and only 4 tenders (third-party product, foreign domain) reach 0.90. At 0.90 the decision prompt barely matters, since almost no model no-go discards. (2) Weighing first fixed the one go the base lost (Calp: go in 3 of 3, vs a no-go in one), and 20934632 (a no-go trap) became a go 3/3: wrong, but a safe error (a candidate). (3) Stating the cost of errors overshot: real no-gos (20906490, 20823692) became gos, more noise for no gain. (4) A vote over repeats (discard only if all 3 discard) is worse than one pass: more candidates, no go saved.
+- **Decision (Pablo, 24 Nov):** weigh in production, without the asymmetry (`analysis.decision_weigh`; `prompts/decision.md` is now the weigh prompt, the old one `decision_plain.md`); the reasons are saved with each analysis (`pros`, `cons`) for the company to read. Threshold stays at 0.90: "we have to be able to raise the confidence of the decision", not lower the bar.
+
+## E19 · A discard proven, not felt (24 Nov)
+- **Question (Pablo):** at 0.90 the model barely discards (E18: 43%): how do we raise the confidence of the decision? The E18 reasons showed the right no-gos already carried facts ("presencial en Madrid" vs a company that is only on site in Catalonia) at a modest 0.70-0.87, while the three gos carried judgements only; but the `tipo` tags were noisy (a doubt tagged as excluding).
+- **Change (arm `evidence`, `prompts/decision_evidence.md`):** each reason against carries its proof: the clause (chunk_id + quote) and the company fact key it contradicts. Code checks both: the quote must be in the cited fragment, the key must be one the company answered completely (`Con.proven`). A no-go with one proven excluding requirement discards whatever its confidence; otherwise only at >= 0.90, as before. The prompt narrows `requisito_excluyente`: the pliego requires it and a concrete company fact contradicts it; a doubt or something unknown is a judgement.
+- **Test:** as E18 (same 15 frozen model tenders, 3 repeats, 8,192 tokens), only the new arm, compared with E18's weigh. $0.12.
+- **Result** (mean of 3 repeats; lost go = worst repeat):
+
+| arm | thr 0.60 | thr 0.70 | **thr 0.90** | candidates that were no-gos @0.90 |
+|---|---|---|---|---|
+| weigh (E18, production) | 0 / 75% | 0 / 73% | 0 / 43% | 10.3 |
+| **evidence** | 1 / 85% | 0 / 83% | **0 / 80% (± 0)** | **3.0** |
+
+- **Reading it:** 11 of the 13 no-gos that reach the model were discarded on a proof in every repeat (staff.profiles, delivery.onsite, vendors.partnerships, services.lines, tech.stack, track_record.projects); the three gos never carried one. Calp came out no-go@0.60 in one repeat, unproven: it stayed a candidate, the proof rule protecting it where the threshold alone at 0.60 would not (the 1 lost go at 0.60). Left as candidates: 20906490 (survey field work: the company never said it does not do it, so there is no fact to prove it) and 20934632 (genomics, judgement only). Both are what the live profile fixes over time: one answer turns that judgement into a fact.
+- **Risk:** a proof is as good as the profile. "The company declares no audit profile" rests on staff.profiles being exhaustive; the code checks that the fact exists, not that it is read right (as with every citation). The gate on the labels is the guard, with 2 labelled gos.
+- **Decision (Pablo, 24 Nov):** in production (`analysis.decision_evidence`; `prompts/decision.md` is now the evidence prompt, the E18 one `decision_weigh.md`). Threshold stays at 0.90 for a no-go without proof. Each analysis saves its reasons against with their clause, fact and `proven`, for the company to read why a tender was discarded.
+
 ## Next
 - Technical solvency's secondary criteria: check the 7 left against the PDFs (model or label?).
 - Decision variance: the same tender decided 3 times, to know what a 1-in-20 change means.

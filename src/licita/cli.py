@@ -34,7 +34,7 @@ from licita.llm.metered import Call, Metered
 from licita.placsp.audit import audit
 from licita.placsp.feed import MADRID, parse_page
 from licita.placsp.fetch import FeedFetcher, NotAFeedError
-from licita.profile import CompanyProfile, load_profile
+from licita.profile import SOLVENCY_KEY, CompanyProfile, load_profile, solvency_seed
 from licita.rules import Screening, screen
 from licita.store import Store
 from licita.tracing import LangfuseExporter, Trace
@@ -152,7 +152,8 @@ def _knowledge(cfg: AppConfig, profile: CompanyProfile) -> KnowledgeStore:
     no-ops once done: unchanged keys are not re-versioned, learned facts never overwritten)."""
     ks = KnowledgeStore(cfg.placsp.db_path)
     load_taxonomy(ks, cfg.knowledge.taxonomy_path)
-    seed_facts(ks, cfg.knowledge.company_id, profile.knowledge, answered_by="onboarding")
+    seed = {SOLVENCY_KEY: solvency_seed(profile), **profile.knowledge}
+    seed_facts(ks, cfg.knowledge.company_id, seed, answered_by="onboarding")
     return ks
 
 

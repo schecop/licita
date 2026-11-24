@@ -11,10 +11,10 @@ from licita.config import AppConfig
 from licita.evals.labels import FieldLabel, Label, Where, load_labels
 from licita.evals.score import (
     TenderScore,
-    cascade_curve,
     pick_threshold,
     report,
     score_tender,
+    threshold_curve,
     value_correct,
     wilson_lower,
 )
@@ -139,26 +139,51 @@ def test_a_done_label_must_be_complete(tmp_path: Path) -> None:
     assert len(load_labels(tmp_path, drafts=True)) == 1
 
 
-def _score(conf: float | None, ok: bool, by: str = "model", cited: bool = True) -> TenderScore:
-    return TenderScore("1", "dev", "go", "go" if ok else "no_go", "auto", by, conf, cited, [])
+def _score(
+    gold: str,
+    decision: str | None,
+    conf: float | None,
+    by: str = "model",
+    cited: bool = True,
+    needs_info: bool = False,
+) -> TenderScore:
+    return TenderScore("1", "dev", gold, decision, "auto", by, conf, cited, [], [], needs_info)
 
 
-def test_the_threshold_is_the_lowest_that_reaches_the_target_precision() -> None:
+def test_the_threshold_is_the_lowest_that_discards_no_labelled_go() -> None:
+    """24 Nov: nobody reviews. A discarded go fails the system, so the threshold is the lowest
+    confidence at which a model no-go discards without losing a labelled go."""
     scores = [
-        _score(0.95, True),
-        _score(0.9, True),
-        _score(0.8, True),
-        _score(0.7, False),  # below 0.8 the model makes mistakes
-        _score(0.99, True, cited=False),  # uncited: never auto, whatever its confidence
-        _score(1.0, True, by="requirements"),  # by code: not subject to the threshold
+        _score("no_go", "no_go", 0.95),
+        _score("no_go", "no_go", 0.8),
+        _score("go", "no_go", 0.6),  # Calp: a go the model doubted, must stay a candidate
+        _score("go", "go", 0.7),  # a go is a candidate at any confidence
+        _score("no_go", "no_go", 0.99, cited=False),  # uncited: never discarded
+        _score("no_go", "no_go", 1.0, by="requirements"),  # by code: always discarded
+        _score("go", None, 0.6, needs_info=True),  # a question to the company: pending
     ]
-    curve = cascade_curve(scores)
-    assert pick_threshold(curve) == 0.8
+    curve = threshold_curve(scores)
     at = {p.threshold: p for p in curve}
-    assert (at[0.8].auto, at[0.8].correct) == (3, 3)
-    assert at[0.8].review_share == pytest.approx(2 / 6)  # the uncited one and the 0.7 one
-    assert at[0.7].precision == 0.75
+    assert at[0.6].lost_go == 1 and not at[0.6].passes_gate
+    assert pick_threshold(curve) == 0.7
+    p = at[0.7]
+    assert (p.lost_go, p.discarded, p.candidates, p.pending) == (0, 3, 3, 1)
+    assert p.false_candidates == 1  # the uncited no-go: noise the company reads
+    assert p.correct == 5 and p.accuracy == pytest.approx(5 / 7)
+    assert at[0.9].discarded == 2  # the 0.8 no-go is a candidate now: gate holds, more noise
     assert wilson_lower(3, 3) < 0.5  # three out of three is not proof of 95 %
+
+
+def test_what_the_company_sees() -> None:
+    from licita.decide.decision import client_status
+
+    assert client_status("no_go", "rules", 1.0, True, False, 0.7) == "discarded"
+    assert client_status("no_go", "model", 0.7, True, False, 0.7) == "discarded"
+    assert client_status("no_go", "model", 0.69, True, False, 0.7) == "candidate"
+    assert client_status("no_go", "model", 0.95, False, False, 0.7) == "candidate"  # uncited
+    assert client_status("go", "model", 0.2, True, False, 0.7) == "candidate"
+    assert client_status(None, "requirements", None, False, False, 0.7) == "candidate"
+    assert client_status(None, "model", 0.5, True, True, 0.7) == "needs_info"
 
 
 @pytest.mark.usefixtures("with_pliego")

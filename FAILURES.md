@@ -4,7 +4,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 
 **Classes:** ingestion · PDF parsing · retrieval · extraction · rules · model · labels · front
 
-**Summary by class:** ingestion 4 · rules 6 · PDF parsing 4 · extraction 8 · model 5 · labels 2
+**Summary by class:** ingestion 4 · rules 7 · PDF parsing 4 · extraction 8 · model 5 · labels 2
 
 <!-- Template:
 ## YYYY-MM-DD · <short title>
@@ -14,6 +14,13 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Fix:**
 - **Regression test / eval case:**
 -->
+
+## 2026-11-24 · The rules never read what the company had answered
+- **Symptom:** technical solvency was "open" in 18 of 19 analysed tenders ("company's 3-year total €900,000, one year?"), although the company had listed its projects with year and amount on 22 Nov (best year 2025: €520,000, above every amount asked in the 20 tenders).
+- **Found by:** reading every wrong field and every requirement verdict of the saved analyses with Pablo, asking why the decision so often ended at low confidence.
+- **Root cause (rules):** two company profiles that did not talk: `profile.yaml` (static), read by the requirement checks, and the learned facts (ADR-0004), read only by the decision model as prompt text. Answers improved the model's context and never the checks done by code.
+- **Fix:** `licita.profile.live_profile`: the current facts over the YAML seed, read by the requirements and the decision. New fact key `finance.solvency` (turnover, net worth, insurance, staff, certifications, ENS, classification), seeded once from the YAML, then editable like any fact. Similar services: the amount from the projects summed by year, "met" only when the best year reaches it (true under the best-year and the 3-year-total readings), a code fail only when even the total of a complete list falls short; never a pass, since whether those projects are "similar" is the pliego's definition. `scripts/requirements_replay.py` replays the checks over saved analyses ($0): 15 of 18 open checks now say "amount met"; no verdict changed, by design.
+- **Regression test / eval case:** tests/test_live_profile.py.
 
 ## 2026-11-23 · Strict tool use rejected a nullable enum (HTTP 400)
 - **Symptom:** the first live extraction with `strict: true` failed: "Enum value 'annual_value' does not match declared type ['string', 'null']".

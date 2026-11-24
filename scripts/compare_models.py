@@ -104,7 +104,8 @@ async def run_extraction(
 
 
 async def run_decision(cfg: Any, cands: dict[str, ModelChoice]) -> list[dict[str, Any]]:
-    system = (PROMPTS / "decision.md").read_text("utf-8")
+    # the prompt ADR-0005 compared models with (verdict first); production weighs since E18
+    system = (PROMPTS / "decision_plain.md").read_text("utf-8")
     ks = KnowledgeStore(cfg.placsp.db_path)
     keys = [k.key for k in ks.fact_keys()]
     ks.close()

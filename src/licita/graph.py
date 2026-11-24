@@ -30,7 +30,12 @@ from typing import Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from licita.config import AppConfig
-from licita.decide.decision import Outcome, model_decision, render_request
+from licita.decide.decision import (
+    Outcome,
+    model_decision,
+    render_request,
+    unestablished_note,
+)
 from licita.decide.requirements import Requirement, check_requirements, unestablished
 from licita.documents.blocks import CHARS_PER_TOKEN, parent_blocks, parent_of
 from licita.documents.chunk import Chunk, chunk_pages
@@ -43,7 +48,7 @@ from licita.knowledge import Fact, FactKey
 from licita.llm.base import LLMClient
 from licita.llm.metered import Call
 from licita.placsp.feed import Tender
-from licita.profile import CompanyProfile
+from licita.profile import CompanyProfile, live_profile
 from licita.retrieval.embed import Embedder
 from licita.retrieval.hybrid import Hit, HybridIndex
 from licita.retrieval.rerank import Reranker
@@ -91,6 +96,12 @@ class Deps:
             "utf-8"
         )
         self.decision_prompt = self.decision_prompt or (PROMPTS / "decision.md").read_text("utf-8")
+
+    @property
+    def live(self) -> CompanyProfile:
+        """The seed profile with the company's current facts over it: what requirements and the
+        decision read (the feed rules read the seed: CPV, budget range and regions)."""
+        return live_profile(self.profile, self.facts)
 
 
 @dataclass(frozen=True)
@@ -230,7 +241,7 @@ def _nodes(d: Deps) -> dict[str, Node]:
         return {"fields": field_results(GROUPS, raws, s["chunks"])}
 
     async def requirements(s: TenderState) -> dict[str, Any]:
-        reqs = check_requirements(s["fields"], d.profile, s["tender"])
+        reqs = check_requirements(s["fields"], d.live, s["tender"])
         out: dict[str, Any] = {"requirements": reqs}
         failed = [r for r in reqs if r.verdict == "fail"]
         missing = unestablished(s["fields"])
@@ -255,7 +266,7 @@ def _nodes(d: Deps) -> dict[str, Node]:
         cited_ids = {f.citation.chunk_id for f in s["fields"].values() if f.citation}
         cited = [s["chunks"][i] for i in sorted(cited_ids)]
         request = render_request(
-            d.profile,
+            d.live,
             s["tender"].title,
             s["fields"],
             s["requirements"],
@@ -264,13 +275,7 @@ def _nodes(d: Deps) -> dict[str, Node]:
             d.catalogue,
         )
         if s.get("unestablished"):
-            request += (
-                "\n\nAviso: la solvencia no se pudo establecer a partir de los pliegos ("
-                + ", ".join(s["unestablished"])
-                + "). Puede que el procedimiento no la exija (abierto simplificado abreviado) o "
-                "que no se haya encontrado; no supongas que la empresa la cumple ni que la "
-                "incumple."
-            )
+            request += unestablished_note(s["unestablished"])
         outcome = await model_decision(
             d.decision,
             d.decision_prompt,
@@ -281,6 +286,9 @@ def _nodes(d: Deps) -> dict[str, Node]:
             keys=[k.key for k in d.catalogue],
             facts_used=tuple(f.id for f in d.facts),
             mode=d.decision_mode,
+            weigh=a.decision_weigh,
+            evidence=a.decision_evidence,
+            known={f.key for f in d.facts if f.status == "complete"},
         )
         missing = s.get("unestablished") or []
         if missing and outcome.decision == "go" and outcome.route == "auto":
@@ -373,6 +381,7 @@ def summarise(node: str, update: dict[str, Any]) -> dict[str, Any]:
         o: Outcome = update["outcome"]
         out["outcome"] = {
             "decision": o.decision,
+            "status": o.status,
             "route": o.route,
             "by": o.decided_by,
             "reason": o.reason,
@@ -432,6 +441,7 @@ def record(a: Analysis) -> dict[str, Any]:
         "title": s["tender"].title,
         "outcome": {
             "decision": o.decision,
+            "status": o.status,
             "route": o.route,
             "by": o.decided_by,
             "reason": o.reason,
@@ -439,6 +449,18 @@ def record(a: Analysis) -> dict[str, Any]:
             "citation": cite(o.citation),
             "needs_info": [{"key": n.key, "why": n.why} for n in o.needs_info],
             "facts_used": list(o.facts_used),
+            "pros": list(o.pros),
+            "cons": [
+                {
+                    "reason": c.reason,
+                    "kind": c.kind,
+                    "citation": cite(c.citation),
+                    "fact_key": c.fact_key,
+                    "proven": c.proven,
+                }
+                for c in o.cons
+            ],
+            "proven": o.proven,
         },
         "events": [{"node": e.node, **e.summary} for e in a.events],
         "fields": {

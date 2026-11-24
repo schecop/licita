@@ -15,7 +15,9 @@ liability insurance of 75.000 €, a positive net worth, a list of works with no
   duration with extensions (`max_duration_months`), as the valor estimado itself includes them.
 - Economic: turnover, insurance and net worth are compared with the profile; anything else is
   open. Technical: similar services fail only if even the company's 3-year total is below the
-  amount (an annual amount in the best year may still be met); every other kind is open.
+  amount (an annual amount in the best year may still be met); every other kind is open. With
+  the company's projects known (track_record.projects, via `licita.profile.live_profile`), the
+  amount is read from their sums by year (`_similar`).
 - Within a requirement, alternatives: one computable pass passes; fail only if every one is
   computable and fails. Across requirements: one fail fails; all pass, pass; else open. A false
   code no-go is the worst error here, so anything unclear is open.
@@ -122,11 +124,40 @@ def _criterion(
             return ("pass" if ok else "fail"), f"{kind} {how}: company {_eur(have)}"
         return "open", f"{kind} {how}"
     if kind == "similar_services" and need is not None:
+        return _similar(need, how, s)
+    return "open", f"{kind} {how}"
+
+
+def _similar(need: Decimal, how: str, s: Solvency) -> tuple[Verdict, str]:
+    """Similar services, by amount only. Pliegos ask either the best year or the 3-year total,
+    and the extraction does not say which; the best year never exceeds the total, so:
+    - the best year reaches it: the amount is met under either reading;
+    - even the 3-year total falls short: failed under either reading (the only code no-go);
+    - in between: open (it depends on the reading).
+    The amount counts every project the company listed: whether those are "similar" as this
+    pliego defines it is the decision model's call, from the projects it sees. Always open at
+    best, never pass: a pass here would hide that judgement."""
+    by_year = s.similar_by_year_eur
+    if not by_year:
         have = s.similar_contracts_last_3y_eur
         if have < need:
             return "fail", f"similar services {how}: company's 3-year total {_eur(have)}"
         return "open", f"similar services {how}: company's 3-year total {_eur(have)}, one year?"
-    return "open", f"{kind} {how}"
+    year, best = max(by_year.items(), key=lambda kv: kv[1])
+    total = sum(by_year.values(), Decimal(0))
+    years = ", ".join(f"{y} {_eur(v)}" for y, v in sorted(by_year.items(), reverse=True))
+    if best >= need:
+        return "open", (
+            f"similar services {how}: amount met (best year {year} {_eur(best)}, every project "
+            f"counted; by year: {years}); whether those projects are similar as the pliego "
+            "defines it is to judge"
+        )
+    if total < need and s.projects_complete:
+        return "fail", f"similar services {how}: company's 3-year total {_eur(total)} ({years})"
+    return "open", (
+        f"similar services {how}: best year {year} {_eur(best)} short, 3-year total "
+        f"{_eur(total)}: depends on whether the pliego asks the best year or the total"
+    )
 
 
 def _combine(verdicts: Sequence[Verdict], any_of: bool) -> Verdict:

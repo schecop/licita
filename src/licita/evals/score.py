@@ -10,11 +10,13 @@ Per tender:
 Across tenders, besides accuracies:
 - precision of the no-gos made by code (rules and requirements): automatic and not subject to the
   threshold, so they are measured on their own;
-- the cascade: for each threshold, the precision of the model decisions it would auto-accept
-  (cited, confidence >= threshold) and the share of tenders left for review. The threshold to use
-  is the lowest one whose auto-accepted model decisions reach the target precision (CLAUDE.md:
-  >= 95%), reported with its sample size and a Wilson lower bound, because with ~10 tenders a
-  95% is one decision away from 85%.
+- the company's outcome (24 Nov, nobody reviews by hand): discarded, candidate or needs_info
+  (`licita.decide.decision.client_status`). For each threshold (the confidence a model no-go
+  needs to discard): the labelled gos discarded (the gate: any one fails the system), the
+  accuracy of the outcome (a go labelled go is right as a candidate, a no-go as discarded;
+  needs_info is pending, neither), and the candidates that were no-gos (the noise the company
+  still reads: without this counter-measure, discarding nothing would pass the gate). The
+  threshold to use is the lowest that discards no labelled go.
 
 Value rules: amounts within 0.5% (or 1 €); solvency as requirements matched one to one, each with
 its alternatives matched one to one by kind and amount (or multiple and base; either, when the
@@ -37,6 +39,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from licita.decide.decision import Status, client_status
 from licita.documents.chunk import Chunk
 from licita.evals.labels import FieldLabel, Label, Where
 from licita.extract.citations import quote_in
@@ -47,7 +50,6 @@ from licita.retrieval.text import fold
 GROUP_OF = {f.name: g.name for g in GROUPS for f in g.fields}
 AMOUNTS = {"budget_eur", "estimated_value_eur", "max_duration_months", "duration_months"}
 PRESENCE_ONLY = {"contract_object", "required_staff"}
-TARGET_PRECISION = 0.95
 
 
 @dataclass(frozen=True)
@@ -74,10 +76,30 @@ class TenderScore:
     cited: bool
     fields: list[FieldScore]
     unlocatable: list[str] = field(default_factory=list)  # labelled quotes found in no chunk
+    needs_info: bool = False
+    proven: bool = False  # a no-go on a proven excluding requirement (E19)
 
     @property
     def decision_correct(self) -> bool:
         return self.decision == self.gold_decision
+
+    def status(self, threshold: float) -> Status:
+        return client_status(
+            self.decision,
+            self.decided_by,
+            self.confidence,
+            self.cited,
+            self.needs_info,
+            threshold,
+            self.proven,
+        )
+
+    def outcome_correct(self, threshold: float) -> bool | None:
+        """Right for the company: a go kept as a candidate, a no-go discarded; None if pending."""
+        st = self.status(threshold)
+        if st == "needs_info":
+            return None
+        return st == ("candidate" if self.gold_decision == "go" else "discarded")
 
 
 def _close(a: Any, b: Any) -> bool:
@@ -224,6 +246,8 @@ def score_tender(
         o.get("citation") is not None,
         fields,
         unlocatable,
+        bool(o.get("needs_info")),
+        bool(o.get("proven")),
     )
 
 
@@ -249,51 +273,61 @@ def wilson_lower(successes: int, n: int, z: float = 1.96) -> float:
 
 
 @dataclass(frozen=True)
-class CascadePoint:
+class ThresholdPoint:
+    """The company's outcomes over the labelled tenders if no-gos discard at `threshold`."""
+
     threshold: float
-    auto: int  # model decisions auto-accepted at this threshold
+    n: int
+    lost_go: int  # labelled go, discarded: the gate
+    discarded: int
+    false_candidates: int  # labelled no-go, shown as a candidate: noise the company reads
+    candidates: int
+    pending: int  # needs_info: a question to the company
     correct: int
-    review_share: float  # of all tenders: neither a code decision nor auto-accepted
 
     @property
-    def precision(self) -> float | None:
-        return self.correct / self.auto if self.auto else None
+    def accuracy(self) -> float | None:
+        return self.correct / self.n if self.n else None
+
+    @property
+    def passes_gate(self) -> bool:
+        return self.lost_go == 0
 
 
-def cascade_curve(
+def threshold_curve(
     scores: Sequence[TenderScore], thresholds: Iterable[float] | None = None
-) -> list[CascadePoint]:
-    model = [s for s in scores if s.decided_by == "model" and s.decision and s.cited]
-    by_code = sum(1 for s in scores if s.decided_by in ("rules", "requirements") and s.decision)
-    grid = sorted(
-        set(thresholds or [0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95])
-        | {s.confidence for s in model if s.confidence is not None}
-    )
+) -> list[ThresholdPoint]:
+    model = [s.confidence for s in scores if s.decided_by == "model" and s.confidence is not None]
+    grid = sorted(set(thresholds or [0.5, 0.6, 0.7, 0.8, 0.9, 0.95]) | set(model))
     points = []
     for t in grid:
-        auto = [s for s in model if (s.confidence or 0) >= t]
-        review = len(scores) - by_code - len(auto)
+        st = [(s, s.status(t)) for s in scores]
         points.append(
-            CascadePoint(
+            ThresholdPoint(
                 t,
-                len(auto),
-                sum(s.decision_correct for s in auto),
-                review / len(scores) if scores else 0.0,
+                len(scores),
+                sum(1 for s, x in st if x == "discarded" and s.gold_decision == "go"),
+                sum(1 for _, x in st if x == "discarded"),
+                sum(1 for s, x in st if x == "candidate" and s.gold_decision != "go"),
+                sum(1 for _, x in st if x == "candidate"),
+                sum(1 for _, x in st if x == "needs_info"),
+                sum(1 for s in scores if s.outcome_correct(t)),
             )
         )
     return points
 
 
-def pick_threshold(curve: Sequence[CascadePoint], target: float = TARGET_PRECISION) -> float | None:
-    """The lowest threshold whose auto-accepted model decisions reach the target precision."""
-    ok = [p for p in curve if p.auto and (p.precision or 0) >= target]
-    return min((p.threshold for p in ok), default=None)
+def pick_threshold(curve: Sequence[ThresholdPoint]) -> float | None:
+    """The lowest threshold that discards no labelled go: it discards the most no-gos the gate
+    allows. Lower thresholds can only discard more, so the gate holds from here up."""
+    ok = [p.threshold for p in curve if p.passes_gate]
+    return min(ok, default=None)
 
 
 @dataclass
 class Report:
     scores: list[TenderScore]
-    curve: list[CascadePoint]
+    curve: list[ThresholdPoint]
     threshold: float | None
 
     def field_table(self) -> dict[str, dict[str, Any]]:
@@ -334,22 +368,25 @@ class Report:
         code = [s for s in self.scores if s.decided_by in ("rules", "requirements") and s.decision]
         code_ok = sum(s.decision_correct for s in code)
         chosen = next((p for p in self.curve if p.threshold == self.threshold), None)
+        gos = sum(1 for s in self.scores if s.gold_decision == "go")
         return {
             "tenders": n,
+            "labelled_go": gos,
             "decision_accuracy": sum(s.decision_correct for s in self.scores) / n if n else None,
             "code_decisions": len(code),
             "code_precision": code_ok / len(code) if code else None,
             "code_precision_wilson_low": wilson_lower(code_ok, len(code)) if code else None,
             "threshold": self.threshold,
-            "auto_model_decisions": chosen.auto if chosen else 0,
-            "auto_precision_wilson_low": (
-                wilson_lower(chosen.correct, chosen.auto) if chosen else None
-            ),
-            "review_share": chosen.review_share if chosen else None,
+            "gate_passed": chosen.passes_gate if chosen else False,
+            "outcome_accuracy": chosen.accuracy if chosen else None,
+            "outcome_accuracy_wilson_low": wilson_lower(chosen.correct, n) if chosen else None,
+            "lost_go": chosen.lost_go if chosen else None,
+            "false_candidates": chosen.false_candidates if chosen else None,
+            "pending": chosen.pending if chosen else None,
             "unlocatable_quotes": sum(len(s.unlocatable) for s in self.scores),
         }
 
 
 def report(scores: list[TenderScore]) -> Report:
-    curve = cascade_curve(scores)
+    curve = threshold_curve(scores)
     return Report(scores, curve, pick_threshold(curve))

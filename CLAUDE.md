@@ -8,9 +8,9 @@ Part of a 4-PoC sprint ("NNN", November 2026): one week, one working product, on
 - **Week:** 3 (16-24 Nov 2026, extended to Tue 24) · **Budget:** ~22h · **Type:** portfolio build (deployed, React front, full README, demo video, a measured number)
 - **Lead skill:** multi-step agents (LangGraph) + RAG + MCP
 - **Core skills repeated here:** LangGraph (3rd pass), APIs (ATOM/XML + messy PDFs), real-time (SSE), evals (3rd), the coach (2nd pass, rewritten), observability (3rd), debugging, hybrid RAG (1st full), MCP (3rd), React/TS (1st), AWS deployment
-- **Must scope:** daily PLACSP ingestion; profile matching; LangGraph pipeline (screening → document download → hybrid retrieval → structured extraction → requirement check → go/no-go) with progress streamed over SSE; extraction evals on ~20 hand-labelled tenders; a cascade with a measured threshold and a review inbox; the coach's 2nd pass on the extraction prompt; Langfuse; React + TypeScript front; MCP server; deployed on AWS
+- **Must scope:** daily PLACSP ingestion; profile matching; LangGraph pipeline (screening → document download → hybrid retrieval → structured extraction → requirement check → go/no-go) with progress streamed over SSE; extraction evals on ~20 hand-labelled tenders; a cascade with a measured threshold and three outcomes for the company (discarded / candidate / a question to the company; nobody reviews by hand, decided 24 Nov); the coach's 2nd pass on the extraction prompt; Langfuse; React + TypeScript front; MCP server; deployed on AWS
 - **Stretch:** multi-client mode (a tender consultancy); email digest
-- **Done when:** a public URL shows the day's real tenders with a cited go/no-go; the README shows extraction accuracy, the cascade's accuracy (precision of what is auto-accepted at the chosen threshold, and the % sent to review) and the coach's gain on the held-out half; and there is a 2-minute demo video.
+- **Done when:** a public URL shows the day's real tenders with a cited go/no-go; the README shows extraction accuracy, the gate (no labelled go discarded) and the outcome accuracy at the chosen threshold, with the candidates that were no-gos and the coach's gain on the held-out half; and there is a 2-minute demo video.
 
 Key files: `FAILURES.md` (real failures and fixes), `docs/model-research.md` (model choice), `docs/adr/` (lasting decisions), `config/example.yaml` (tunables and the model per role), `data/company/profile.yaml` (the fictional company).
 
@@ -19,11 +19,12 @@ Operator context (plan, progress, teach-back) lives in `private/`, a separate pr
 @private/CLAUDE.md
 
 ## Architecture rules (non-negotiable)
-- **Every go/no-go cites its clause** (document, page, quoted text). A decision without a citation is not auto-accepted: it goes to the review inbox.
+- **Every go/no-go cites its clause** (document, page, quoted text). A no-go without a verified citation never discards a tender: it stays a candidate.
 - **Deterministic rules before the model.** CPV, budget range, deadline and solvency the company plainly fails are a direct no-go by code; the model only decides what the rules leave open.
-- **The cascade's threshold comes from the evals**, never by eye: the value at which auto-accepted decisions reach ≥95% precision, with the share sent to review measured alongside.
+- **Losing a go fails the system.** Nobody reviews by hand (24 Nov): a cited no-go discards, any go or doubtful no-go is a candidate, a missing company fact is a question to the company. One labelled go discarded fails the eval, whatever the accuracy.
+- **A model no-go discards on proof, or on a high confidence.** Proof (E19): an excluding requirement whose clause quote checks and whose contradicting company fact exists and is complete, both checked by code. Without proof, only at the discard threshold (0.90, Pablo, 24 Nov), which comes from the evals, never by eye: the curve of `licita eval` (lost gos, outcome accuracy, candidates that were no-gos), with its margin stated. Raise the evidence, not lower the bar.
 - **The coach never sees the held-out half** of the labelled tenders, and the keep/rollback rule is fixed before each run. Every change is logged: prompt diff, reason, scores before and after, kept or rolled back.
-- **Every review-inbox decision is saved as a new label** for the eval set.
+- **The company's information is live**, read and write: answers and corrections are facts over the YAML seed (`licita.profile.live_profile`), and both the rules and the model read them. What the company does with a candidate (bids / not interested) is the future source of new labels.
 - **Public data only.** PLACSP tenders are public; the company is fictional. No real company's private data anywhere.
 
 ## How we work: fast mode, demo first

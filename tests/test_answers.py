@@ -44,7 +44,7 @@ def _answer(ks: KnowledgeStore, llm: ScriptedLLM, qid: int, text: str) -> Any:
 def test_the_seed_taxonomy_loads_once_and_every_required_field_can_be_asked(
     ks: KnowledgeStore,
 ) -> None:
-    assert len(load_taxonomy(ks, TAXONOMY)) == 8
+    assert len(load_taxonomy(ks, TAXONOMY)) == 9  # + finance.solvency (24 Nov)
     assert all(k.version == 1 for k in ks.fact_keys())  # reloading changed nothing
     for k in ks.fact_keys():
         props = k.json_schema["properties"]
