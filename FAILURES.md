@@ -4,7 +4,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 
 **Classes:** ingestion · PDF parsing · retrieval · extraction · rules · model · labels · front
 
-**Summary by class:** ingestion 4 · rules 7 · PDF parsing 4 · extraction 8 · model 5 · labels 2
+**Summary by class:** ingestion 4 · rules 8 · PDF parsing 4 · extraction 8 · model 5 · labels 2
 
 <!-- Template:
 ## YYYY-MM-DD · <short title>
@@ -14,6 +14,13 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Fix:**
 - **Regression test / eval case:**
 -->
+
+## 2026-11-24 · The region rule threw away remote IT work before anyone read it
+- **Symptom:** 41 open IT tenders in 5 days (16-20 Nov) passed CPV and budget and were dropped only because the feed's place of execution was outside the profile's regions: software development in Andalucía, RPA in Canarias, an API service in Andalucía. As many as passed every rule (42).
+- **Found by:** `scripts/funnel_audit.py`, asking where the rules can lose a go: every labelled tender had passed the rules, so no eval could see one they dropped.
+- **Root cause (rules):** the rule read the feed's NUTS code as where the company must be. It is usually the buyer's location; the company works remotely and is limited only on site (delivery.onsite: Barcelona, Girona, Tarragona, never full time).
+- **Fix:** a region outside the profile is "open", never a fail: the tender goes on to its pliegos, and a presence the company cannot cover is a proven excluding requirement in the decision (execution_place vs delivery.onsite, E19). ~8 more tenders a day through the pipeline (~$0.07/day).
+- **Regression test / eval case:** `test_cantabria_fails_on_budget_and_its_region_is_left_to_the_pliego` (tests/test_rules.py), tests/test_cli.py.
 
 ## 2026-11-24 · The rules never read what the company had answered
 - **Symptom:** technical solvency was "open" in 18 of 19 analysed tenders ("company's 3-year total €900,000, one year?"), although the company had listed its projects with year and amount on 22 Nov (best year 2025: €520,000, above every amount asked in the 20 tenders).

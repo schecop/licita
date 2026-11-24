@@ -149,7 +149,16 @@ def check_region(t: Tender, p: CompanyProfile) -> RuleResult:
         return RuleResult("region", "open", f"unknown NUTS code {t.nuts}")
     if name in p.regions:
         return RuleResult("region", "pass", f"{name} ({t.nuts})")
-    return RuleResult("region", "fail", f"{name} ({t.nuts}) outside the profile's regions")
+    # Never a fail (24 Nov, Pablo): the feed's place is usually where the buyer is, not where
+    # the work is done, and an IT company works remotely; it is limited only on site
+    # (delivery.onsite). Failing here dropped 41 IT tenders in 5 days that passed CPV and
+    # budget, as many as passed every rule (scripts/funnel_audit.py). Whether the pliego asks
+    # for presence is read from it and decided with proof (execution_place vs delivery.onsite).
+    return RuleResult(
+        "region",
+        "open",
+        f"{name} ({t.nuts}) outside the profile's regions: the pliego says if presence is needed",
+    )
 
 
 def screen(t: Tender, p: CompanyProfile, now: datetime, min_days_to_deadline: int) -> Screening:

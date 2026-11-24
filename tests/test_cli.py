@@ -47,12 +47,12 @@ def test_ingest_then_inbox_lists_the_candidates(
 
     assert main(["inbox", "--today", "2026-11-16", "--no-go"], cfg=cfg) == 0
     out = capsys.readouterr().out
-    # 6 open: Policía (candidate), Seg. Social (budget), Cantabria (budget + region),
-    # and 3 outside CPV: backup (72910000), works (45211000), Taibilla (page 2)
+    # 6 open: Policía (candidate), Seg. Social (budget), Cantabria (budget; its region is open
+    # since 24 Nov), and 3 outside CPV: backup (72910000), works (45211000), Taibilla (page 2)
     assert "1 candidates of 6 open tenders" in out
     assert "Opentext" in out
     assert "no lot within" in out  # lots: the reason is about the lots, not the total
-    assert "Cantabria (ES13) outside" in out
+    assert "Cantabria (ES13) outside" not in out  # a region is never a no-go reason
     assert "+ 3 outside the profile's CPV codes" in out
 
 

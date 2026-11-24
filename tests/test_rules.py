@@ -58,10 +58,13 @@ def test_big_tender_fails_on_budget_even_with_lots(head: FeedPage) -> None:
     assert "no lot within" in s.failed[0].reason
 
 
-def test_cantabria_fails_on_budget_and_region(head: FeedPage) -> None:
+def test_cantabria_fails_on_budget_and_its_region_is_left_to_the_pliego(head: FeedPage) -> None:
+    """A region outside the profile is open, never a no-go (24 Nov): the feed's place is the
+    buyer's, and the company works remotely; presence is read from the pliego."""
     s = screen(next(t for t in head.tenders if t.nuts == "ES13"), PROFILE, NOW, 5)
-    assert {r.rule for r in s.failed} == {"budget", "region"}
-    assert "Cantabria" in next(r.reason for r in s.failed if r.rule == "region")
+    assert {r.rule for r in s.failed} == {"budget"}
+    region = next(r for r in s.results if r.rule == "region")
+    assert region.verdict == "open" and "Cantabria" in region.reason
 
 
 def test_generic_cpv_is_kept_as_broader(head: FeedPage) -> None:
