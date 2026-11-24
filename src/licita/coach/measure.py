@@ -24,7 +24,7 @@ from licita.documents.chunk import Chunk
 from licita.evals.labels import Label
 from licita.evals.score import value_correct
 from licita.extract.citations import FieldResult
-from licita.extract.extractor import Failure, extract_group, field_results
+from licita.extract.extractor import PLAIN, Failure, ReadingStyle, extract_group, field_results
 from licita.extract.fields import GROUPS, FieldGroup
 from licita.llm.base import LLMClient
 from licita.retrieval.hybrid import Hit
@@ -74,6 +74,7 @@ async def extract_fields(
     mode: Literal["tool", "json"] = "tool",
     max_tokens: int = 4096,
     cache: bool = False,
+    style: ReadingStyle = PLAIN,
 ) -> dict[str, FieldResult]:
     """The extraction node, minus retrieval: one call per field group, citations checked.
 
@@ -82,7 +83,7 @@ async def extract_fields(
     groups = [g for g in GROUPS if g.name in tender.hits]
 
     def one(g: FieldGroup) -> Coroutine[Any, Any, dict[str, Any] | Failure]:
-        return extract_group(llm, prompt, g, tender.hits[g.name], mode, max_tokens, cache)
+        return extract_group(llm, prompt, g, tender.hits[g.name], mode, max_tokens, cache, style)
 
     if cache and groups:
         raws = [await one(groups[0]), *await asyncio.gather(*(one(g) for g in groups[1:]))]
@@ -150,13 +151,14 @@ async def measure(
     mode: Literal["tool", "json"] = "tool",
     max_tokens: int = 4096,
     cache: bool = False,
+    style: ReadingStyle = PLAIN,
 ) -> Measurement:
     right: dict[str, dict[str, int]] = {t.number: {} for t in tenders}
     repeat_accuracy: list[float] = []
     misses: list[Miss] = []
     for r in range(repeats):
         scored = await asyncio.gather(
-            *(extract_fields(llm, prompt, t, mode, max_tokens, cache) for t in tenders)
+            *(extract_fields(llm, prompt, t, mode, max_tokens, cache, style) for t in tenders)
         )
         cells = 0
         hits = 0

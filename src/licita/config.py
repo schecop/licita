@@ -85,6 +85,12 @@ class AnalysisConfig(_Strict):
     # a text per criterion (23 Nov): Haiku's thinking counts as output, up to ~3,500 tokens for
     # ~2,000 characters of answer. Output is $0.50/Mtok, so the headroom is nearly free
     extraction_max_tokens: int = Field(default=8192, ge=256)
+    # how the extraction call is put (licita.extract.extractor.ReadingStyle, E15): an explicit
+    # status per field before its citation and value; the fragments as XML inside <pliego>.
+    # On since 24 Nov: no measured gain (within noise), kept for the data/instructions boundary
+    # and an explicit "not found" vs "not required"; prompts/extraction.md is written for it
+    reading_status: bool = True
+    reading_xml: bool = True
     # 2,048 cut a decision that wrote a page of reasoning (20571167, 22 Nov): 4,096 + a short reason
     decision_max_tokens: int = Field(default=4096, ge=256)
     # PLACEHOLDER until the evals: the confidence at which auto-accepted decisions reach >= 95%

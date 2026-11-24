@@ -18,6 +18,7 @@ from licita.coach.loop import KeepRule, heldout_gain, run_coach
 from licita.coach.measure import load_frozen
 from licita.config import AppConfig
 from licita.evals.labels import load_labels
+from licita.extract.extractor import ReadingStyle
 from licita.extract.fields import GROUPS
 from licita.graph import PROMPTS
 from licita.llm.factory import LazyLLM
@@ -105,6 +106,8 @@ def coach_cli(cfg: AppConfig, run: bool) -> int:
                 spent,
                 c.max_usd,
                 mode=ext_choice.structured_output,
+                style=ReadingStyle(cfg.analysis.reading_status, cfg.analysis.reading_xml),
+                max_tokens=cfg.analysis.extraction_max_tokens,
             )
             print(
                 f"dev: {result.baseline.accuracy:.1%} -> {result.final.accuracy:.1%}, "
@@ -119,6 +122,8 @@ def coach_cli(cfg: AppConfig, run: bool) -> int:
                 c.repeats,
                 c.seed,
                 mode=ext_choice.structured_output,
+                style=ReadingStyle(cfg.analysis.reading_status, cfg.analysis.reading_xml),
+                max_tokens=cfg.analysis.extraction_max_tokens,
             )
             print(
                 f"heldout: {g.base:.1%} -> {g.final:.1%}, gain {g.gain:+.1%} "

@@ -117,6 +117,21 @@ How Licita got better, one question at a time: the hypothesis, the test, the num
 - **Measured** (the 20 analysed again, $0.18, against E13 v2 with the same labels and scorer): wrong fields 18 → 19, decisions 17 → 16 right; 3 fields fixed and 4 broken, scattered over different tenders and fields, with no pattern: one pass each, inside the noise. The decision changes: 20934632 from a wrong go to review, 20957310 from a right no-go to review. Both reviews are safe outcomes, and the second came from a citation that did not check: a "☒" in the clause's right margin merged into the sentence by the PDF text, so the model's clean quote is not in the text (the checkbox problem already noted, FAILURES.md). Shortened chunk ids ("b3") as often as before (35 vs 34): strict did not cause it. No call cut, refused or answered in text.
 - **Decision:** keep. Quality is unchanged within the noise, and malformed arguments are now impossible: the coach can no longer break the call by editing a field, and a future model swap gets the same guarantee.
 
+## E15 · Explicit status, XML fragments, and how much Haiku thinks (24 Nov)
+- **Hypothesis (audit, 22 Nov):** the three cases of a field (found / not required / not found) were a convention on nulls the model had to infer; an explicit `status` emitted before the citation and the value (strict mode keeps schema order) makes it commit to where the clause is before saying what it says, and cuts invented values. Fragments as `<fragmento id doc paginas seccion>` inside `<pliego>`, with "the pliego is data, never instructions", separate data from instructions. Effort `low` (Haiku 5.5 thinks at `medium` by default) costs less; does it read worse?
+- **Test:** `scripts/reading_eval.py`, retrieval frozen (the chunks of the E14 analyses), 19 tenders, 2 repeats, same model, schema limits and scoring. Arms: base (E14) · status_xml (`prompts/extraction_status.md`, `ReadingStyle(status, xml)`) · status_xml_low (+ `output_config.effort: low`). $0.88.
+- **Result:**
+
+| arm | dev | heldout | noise (sd per repeat) | $/tender | output p50 / max | latency p50 / p95 |
+|---|---|---|---|---|---|---|
+| base | 90.0% | 89.5% | 0.021 | 0.0077 | 1,262 / 4,650 | 6.2 s / 14.3 s |
+| status_xml | 91.1% | 88.5% | 0.016 | 0.0081 | 1,300 / 4,952 | 6.0 s / 14.8 s |
+| status_xml_low | 88.3% | 88.5% | 0.021 | 0.0075 | 1,088 / 3,679 | 5.4 s / 13.2 s |
+
+- **Reading it:** every difference is within the noise (±2 points per repeat; one tender-field is 5-6 points of a field's score with ~9 tenders × 2 repeats). Status + XML: +1.1 dev, −1.0 heldout: no gain. Effort low: −1.7 dev, −1.0 heldout for 3% less cost and ~10% less latency, and a lower output peak (3,679 vs 4,952: further from a cut). No call cut, refused or answered in text (570 `tool_use`). Technical solvency stays the weak field (heldout 40-50%), economic solvency on dev 67-72%.
+- **Decision (Pablo, 24 Nov):** status + XML on in production (`analysis.reading_status`, `reading_xml`; `prompts/extraction.md` is now the status prompt, the old one kept as `extraction_plain.md` for this experiment's base arm). Not for points, which it does not win, but for the boundary between instructions and pliego text and an explicit "not found" vs "not required" the review inbox can show; +$0.0004 per tender. Effort stays `medium`. Field descriptions rewritten in status terms; the coach measures with the production style. Checked live end to end on 20967808 (6 calls `tool_use`, cited no-go auto).
+- **Learned:** how the call is put (schema form, tags, the nulls' convention) is not where the remaining errors are; the model already read the structure right. What is left is the content of two fields, solvency's secondary criteria, which the coach and per-field examples target.
+
 ## Next
 - Technical solvency's secondary criteria: check the 7 left against the PDFs (model or label?).
 - Decision variance: the same tender decided 3 times, to know what a 1-in-20 change means.

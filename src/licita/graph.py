@@ -37,7 +37,7 @@ from licita.documents.chunk import Chunk, chunk_pages
 from licita.documents.pdf import read_pdf
 from licita.documents.source import local_documents, tender_folder
 from licita.extract.citations import Citation, FieldResult
-from licita.extract.extractor import extract_group, field_results
+from licita.extract.extractor import ReadingStyle, extract_group, field_results
 from licita.extract.fields import GROUPS, FieldGroup
 from licita.knowledge import Fact, FactKey
 from licita.llm.base import LLMClient
@@ -222,6 +222,7 @@ def _nodes(d: Deps) -> dict[str, Node]:
                     s["hits"][g.name],
                     d.extraction_mode,
                     a.extraction_max_tokens,
+                    style=ReadingStyle(a.reading_status, a.reading_xml),
                 )
                 for g in GROUPS
             )

@@ -9,9 +9,11 @@ then checked by code (licita.extract.citations), whatever the model.
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from licita.documents.chunk import Chunk
@@ -23,27 +25,67 @@ from licita.retrieval.hybrid import Hit
 TOOL = "record_fields"
 
 
-def render_chunks(hits: Sequence[Hit]) -> str:
+@dataclass(frozen=True)
+class ReadingStyle:
+    """How the extraction call is put to the model (E15, 23 Nov), each part measurable apart:
+    - status: every field opens with found / not_required / not_found (tool_schema(status=True));
+    - xml: the fragments inside <pliego>, each a <fragmento> with its id, document, pages and
+      section as attributes, so instructions and pliego text cannot be mistaken for each other
+      (the pliego is data: a clause that reads like an order is still only a clause)."""
+
+    status: bool = False
+    xml: bool = False
+
+
+PLAIN = ReadingStyle()  # the call as it was before E15
+
+
+def _fragment(chunk: Chunk) -> str:
+    last = chunk.pages[-1]
+    pages = str(chunk.page) if last == chunk.page else f"{chunk.page}-{last}"
+    section = f' seccion="{html.escape(chunk.section, quote=True)}"' if chunk.section else ""
+    # the text is not escaped: the model must be able to quote it as it is
+    return (
+        f'<fragmento id="{chunk.id}" doc="{chunk.doc}" paginas="{pages}"{section}>\n'
+        f"{chunk.text}\n</fragmento>"
+    )
+
+
+def render_chunks(hits: Sequence[Hit], xml: bool = False) -> str:
+    if xml:
+        return "\n".join(_fragment(h.chunk) for h in hits)
     return "\n\n".join(h.chunk.render() for h in hits)
 
 
-def render_fields(group: FieldGroup, mode: Literal["tool", "json"]) -> str:
+def render_fields(group: FieldGroup, mode: Literal["tool", "json"], status: bool = False) -> str:
     fields = "\n".join(f"- {f.name}: {f.description}" for f in group.fields)
+    shape = (
+        '{"status": ..., "chunk_id": ..., "quote": ..., "value": ...}'
+        if status
+        else '{"value": ..., "chunk_id": ..., "quote": ...}'
+    )
     tail = (
         f"Llama a {TOOL} con estos campos."
         if mode == "tool"
-        else "Responde solo con un objeto JSON con estos campos, cada uno "
-        '{"value": ..., "chunk_id": ..., "quote": ...}, sin texto alrededor.'
+        else f"Responde solo con un objeto JSON con estos campos, cada uno {shape}, sin texto "
+        "alrededor."
     )
     return f"Campos a extraer:\n{fields}\n\n{tail}"
 
 
-def render_context(hits: Sequence[Hit]) -> str:
+def render_context(hits: Sequence[Hit], xml: bool = False) -> str:
+    if xml:
+        return f"<pliego>\n{render_chunks(hits, xml=True)}\n</pliego>"
     return f"Fragmentos de los pliegos:\n\n{render_chunks(hits)}"
 
 
-def render_request(group: FieldGroup, hits: Sequence[Hit], mode: Literal["tool", "json"]) -> str:
-    return f"{render_context(hits)}\n\n{render_fields(group, mode)}"
+def render_request(
+    group: FieldGroup,
+    hits: Sequence[Hit],
+    mode: Literal["tool", "json"],
+    style: ReadingStyle = PLAIN,
+) -> str:
+    return f"{render_context(hits, style.xml)}\n\n{render_fields(group, mode, style.status)}"
 
 
 def _json_in(text: str) -> dict[str, Any] | None:
@@ -68,6 +110,7 @@ async def extract_group(
     mode: Literal["tool", "json"] = "tool",
     max_tokens: int = 1500,
     cache: bool = False,
+    style: ReadingStyle = PLAIN,
 ) -> dict[str, Any] | Failure:
     """Raw fields as the model returned them, or why there are none:
     - "truncated": cut at max_tokens (a cut tool call can still parse, with fields missing);
@@ -83,13 +126,18 @@ async def extract_group(
     the groups do not share it; a shared context needs the same tool list in every call."""
     tools = [
         ToolSpec(
-            TOOL, f"Registra los campos del grupo {group.name}.", tool_schema(group), strict=True
+            TOOL,
+            f"Registra los campos del grupo {group.name}.",
+            tool_schema(group, style.status),
+            strict=True,
         )
     ]
     message = (
-        UserMessage(render_fields(group, mode), cached_prefix=render_context(hits))
+        UserMessage(
+            render_fields(group, mode, style.status), cached_prefix=render_context(hits, style.xml)
+        )
         if cache
-        else UserMessage(render_request(group, hits, mode))
+        else UserMessage(render_request(group, hits, mode, style))
     )
     response = await llm.complete(
         system=system,

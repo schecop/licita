@@ -45,6 +45,24 @@ def test_field_checks() -> None:
     )
 
 
+def test_an_explicit_status_overrides_what_the_nulls_say() -> None:
+    """E15: found / not_required / not_found sent before the citation and the value."""
+
+    def check(status: str, value: object, cid: str = CID, quote: str = "360.000,00 euros") -> str:
+        raw = {"status": status, "chunk_id": cid, "quote": quote, "value": value}
+        r = check_field("f", raw, CHUNKS)
+        assert r.value is None or status == "found"
+        return r.check
+
+    assert check("found", 360000) == "verified"
+    assert check("found", 1, quote="1.000.000 euros") == "bad_quote"
+    assert check("found", None) == "not_found"  # found with nothing in it
+    assert check("not_found", 360000) == "not_found"  # a value sent anyway is not used
+    assert check("not_required", 360000) == "explicit_none"  # a waiver, its quote checked
+    assert check("not_required", None, cid="", quote="") == "not_found"  # an uncited waiver
+    assert check("not_required", None, quote="no se exige nada") == "bad_quote"
+
+
 def test_a_certification_the_company_lacks_is_a_plain_fail() -> None:
     raw = {"value": ["ISO 14001"], "chunk_id": "PCAP:p2:0", "quote": "volumen anual de negocios"}
     fields = {"certifications": check_field("certifications", raw, CHUNKS)}

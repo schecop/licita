@@ -5,11 +5,13 @@ prompt short and on one topic (the retrieval for "solvencia" and for "criterios 
 finds different clauses), and one call per group, not per field, keeps the cost per tender at
 ~5 calls. The queries are in the pliegos' own wording, because BM25 matches words.
 
-Every field comes back as {value, chunk_id, quote}:
-- value set, with a citation: found and cited;
-- value null, with a citation: the pliego says explicitly there is none ("No se exige
+Every field comes back as {status, chunk_id, quote, value} (E15, in production since 24 Nov):
+- found, with a citation and a value;
+- not_required, with a citation: the pliego says explicitly there is none ("No se exige
   clasificación");
-- value null, no citation: not found in the retrieved chunks.
+- not_found: not in the retrieved chunks.
+Before E15 the same three cases were read from the nulls ({value, chunk_id, quote}: null with a
+quote = not required, null without = not found); `check_field` still reads both shapes.
 """
 
 from __future__ import annotations
@@ -75,8 +77,8 @@ _SOLVENCY_SHAPE = (
     "también dé la fórmula); si solo da una fórmula, o remite a otro apartado para la cifra, "
     "multiple y base ('1,5 veces el valor anual medio' = 1.5 y annual_value; 'igual o superior "
     "al valor estimado' = 1 y estimated_value; sobre el presupuesto de licitación = budget). "
-    "Ignora los medios con la casilla sin marcar (☐). null con cita si el pliego dice que no se "
-    "exige."
+    "Ignora los medios con la casilla sin marcar (☐). Si el pliego dice que no se exige, status "
+    "not_required con su cita."
 )
 
 
@@ -144,7 +146,7 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "Duración máxima en meses incluidas todas las prórrogas posibles (24 meses con "
                 "una prórroga de 12 son 36). Si no hay prórroga, igual a duration_months, con la "
                 "cita del plazo. Si el pliego fija una fecha final en lugar de un plazo en meses, "
-                "null sin cita: no calcules meses desde fechas.",
+                "status not_found: no calcules meses desde fechas.",
             ),
         ),
         (
@@ -213,8 +215,8 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "que van en required_staff con su perfil; normas o buenas prácticas que el "
                 "adjudicatario deba seguir al ejecutar el "
                 "contrato ('adoptará estándares tales como...'); certificaciones que solo puntúan "
-                "como criterio de adjudicación. Lista vacía con cita si el pliego dice que no se "
-                "exigen.",
+                "como criterio de adjudicación. Si el pliego dice que no se exigen, status "
+                "not_required con su cita.",
             ),
             Field(
                 "classification",
@@ -232,9 +234,9 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "Clasificación empresarial. status required si el licitador debe tenerla para "
                 "participar; alternative si el pliego la admite en sustitución de la solvencia "
                 "económica y técnica ('podrá acreditar su solvencia mediante clasificación', "
-                "'en sustitución de la solvencia'), aunque indique grupo y categoría; "
-                "not_required, con cita, si dice que no se exige. value: grupo, subgrupo y "
-                "categoría si constan. null sin cita si el pliego no la menciona.",
+                "'en sustitución de la solvencia'), aunque indique grupo y categoría. value: "
+                "grupo, subgrupo y categoría si constan. Si el pliego dice que no se exige, status "
+                "del campo not_required con su cita; si no la menciona, not_found.",
             ),
         ),
         # two searches worded like the clauses they look for: technical solvency 62% -> 88% of
@@ -313,8 +315,8 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "solvencia técnica (va en technical_solvency como staff); (b) horas o perfiles "
                 "que solo aparecen en el desglose del presupuesto, sin obligación de "
                 "adscribirlos; (c) la mera designación de un responsable del contrato sin "
-                "requisitos de perfil. Lista vacía con cita si el pliego dice que no se exigen; "
-                "null sin cita si no aparecen.",
+                "requisitos de perfil. Si el pliego dice que no se exigen, status not_required "
+                "con su cita; si no aparecen, not_found.",
             ),
             # where the work is done weighs on whether a company elsewhere can do it at all:
             # labelling found it decisive in 2 of 9 tenders (FAILURES.md, 2026-11-22)
@@ -326,8 +328,8 @@ GROUPS: tuple[FieldGroup, ...] = (
                 "presencial (jornada completa, horas al mes, visitas periódicas) y el plazo máximo "
                 "para presentarse en el sitio si lo hay. Una frase con las palabras del pliego. "
                 "Si el pliego dice que se presta en remoto o en las instalaciones del "
-                "adjudicatario, ese es el valor. Si el pliego no dice dónde se presta, null sin "
-                "cita: nunca escribas como valor que el pliego no lo indica.",
+                "adjudicatario, ese es el valor. Si el pliego no dice dónde se presta, status "
+                "not_found: nunca escribas como valor que el pliego no lo indica.",
             ),
         ),
         # one group query found the object's clause for 1 of 10 dev tenders and the place for 3 of
@@ -363,11 +365,28 @@ GROUPS: tuple[FieldGroup, ...] = (
 )
 
 
-def tool_schema(group: FieldGroup) -> dict[str, Any]:
+STATUSES = ["found", "not_required", "not_found"]
+
+
+def tool_schema(group: FieldGroup, status: bool = False) -> dict[str, Any]:
     """JSON Schema of the `record_fields` tool for one group: {field: {value, chunk_id, quote}},
     closed for strict tool use. chunk_id and quote are plain strings, "" when there is nothing to
     cite: as nullable they put the solvency group at 19 union-typed parameters, over strict
-    mode's cap of 16 (licita.llm.schema); the citation check reads "" as no citation."""
+    mode's cap of 16 (licita.llm.schema); the citation check reads "" as no citation.
+
+    `status` (E15, 23 Nov): each field opens with what the pliego says of it, found /
+    not_required / not_found, then the citation, then the value. The three cases were a
+    convention on nulls (null with a quote = not required, null without = not found) the model
+    had to infer; and strict mode emits properties in schema order when all are required, so the
+    model commits to where the clause is before it writes what it says."""
+    if status:
+        per_field = {
+            "status": {"type": "string", "enum": STATUSES},
+            "chunk_id": {"type": "string"},
+            "quote": {"type": "string"},
+        }
+    else:
+        per_field = {"chunk_id": {"type": "string"}, "quote": {"type": "string"}}
     return closed(
         {
             "type": "object",
@@ -375,12 +394,14 @@ def tool_schema(group: FieldGroup) -> dict[str, Any]:
                 f.name: {
                     "type": "object",
                     "description": f.description,
-                    "properties": {
-                        "value": f.value_schema,
-                        "chunk_id": {"type": "string"},
-                        "quote": {"type": "string"},
-                    },
-                    "required": ["value", "chunk_id", "quote"],
+                    "properties": (
+                        {**per_field, "value": f.value_schema}
+                        if status
+                        else {"value": f.value_schema, **per_field}
+                    ),
+                    "required": (
+                        [*per_field, "value"] if status else ["value", "chunk_id", "quote"]
+                    ),
                 }
                 for f in group.fields
             },

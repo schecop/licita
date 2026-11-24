@@ -21,6 +21,7 @@ UNSUPPORTED = {"minimum", "maximum", "multipleOf", "minLength", "maxLength", "on
 
 SCHEMAS = {
     **{f"extraction:{g.name}": tool_schema(g) for g in GROUPS},
+    **{f"extraction+status:{g.name}": tool_schema(g, status=True) for g in GROUPS},
     "decision": decision_schema([]),
     "decision+needs_info": decision_schema(["max_people_per_contract", "ens_level"]),
 }
@@ -88,3 +89,10 @@ def test_adapters_send_strict_only_when_asked() -> None:
         "s", msgs, tools, 10
     )["tools"]
     assert o[0]["function"]["strict"] is True and "strict" not in o[1]["function"]
+
+
+def test_status_comes_before_the_citation_and_the_value() -> None:
+    """Strict mode emits properties in schema order when all are required (Claude docs)."""
+    field = tool_schema(GROUPS[0], status=True)["properties"]["budget_eur"]
+    assert list(field["properties"]) == ["status", "chunk_id", "quote", "value"]
+    assert field["required"] == ["status", "chunk_id", "quote", "value"]

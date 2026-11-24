@@ -81,6 +81,16 @@ def check_field(name: str, raw: Any, chunks: Mapping[str, Chunk]) -> FieldResult
     if not isinstance(raw, Mapping):
         raw = {"value": raw}
     value, chunk_id, quote = raw.get("value"), raw.get("chunk_id"), raw.get("quote")
+    # an explicit status (tool_schema(status=True)) overrides what the nulls would say: a value
+    # sent with "not_found" is not used, "not_required" needs its quote like any waiver, and
+    # "found" with nothing in it is not found
+    status = raw.get("status")
+    if status == "not_found" or (status == "found" and _empty(value)):
+        return FieldResult(name, None, "not_found", None)
+    if status == "not_required":
+        if not chunk_id or not quote:
+            return FieldResult(name, None, "not_found", None)
+        value = None
     # the request shows ids as "[PCAP:p6:1]"; models sometimes copy the brackets
     if isinstance(chunk_id, str):
         chunk_id = chunk_id.strip().strip("[]").strip()

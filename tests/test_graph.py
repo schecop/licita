@@ -79,6 +79,10 @@ N = len(GROUPS)  # one extraction call per field group
 def _chunks_in(req: Request) -> dict[str, str]:
     """chunk id -> text, as the graph rendered them in the request."""
     text = req.messages[-1].content  # type: ignore[union-attr]
+    # extraction (E15): <fragmento id="..." ...>text</fragmento>; decision: [id] (doc, pág.)
+    xml = re.findall(r'<fragmento id="([^"]+)"[^>]*>\n(.*?)\n</fragmento>', text, flags=re.S)
+    if xml:
+        return dict(xml)
     parts = re.split(r"^\[([^\]]+)\] \([^)]*\)\n", text, flags=re.M)
     return {parts[i]: parts[i + 1] for i in range(1, len(parts) - 1, 2)}
 
@@ -102,7 +106,16 @@ def extractor(answers: dict[str, tuple[Any, str | None]]) -> Any:
         for name in asked:
             value, quote = answers.get(name, (None, None))
             cid = _cite(req, quote)
-            args[name] = {"value": value, "chunk_id": cid, "quote": quote if cid else None}
+            # as the model answers since E15: a status, then the citation ("" if none), the value
+            status = (
+                "not_found" if not cid else "found" if value not in (None, []) else "not_required"
+            )
+            args[name] = {
+                "status": status,
+                "chunk_id": cid or "",
+                "quote": quote if cid else "",
+                "value": value,
+            }
         return calls(("record_fields", args))
 
     return step

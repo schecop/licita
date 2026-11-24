@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from licita.coach.measure import FrozenTender, Measurement, Miss, measure
+from licita.extract.extractor import PLAIN, ReadingStyle
 from licita.llm.base import LLMClient, ToolSpec, UserMessage
 
 TOOL = "propose_edit"
@@ -182,6 +183,8 @@ async def run_coach(
     max_usd: float = float("inf"),
     system: str | None = None,
     mode: Literal["tool", "json"] = "tool",
+    style: ReadingStyle = PLAIN,
+    max_tokens: int = 8192,
 ) -> CoachRun:
     _only(dev, "dev")
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -201,7 +204,7 @@ async def run_coach(
             "base_prompt": base_prompt,
         }
     )
-    current = await measure(extraction, base_prompt, dev, repeats, mode)
+    current = await measure(extraction, base_prompt, dev, repeats, mode, max_tokens, style=style)
     baseline = current
     write(
         {
@@ -230,7 +233,7 @@ async def run_coach(
                 "old_text": edit.old_text,
             }
         else:
-            after = await measure(extraction, cand, dev, repeats, mode)
+            after = await measure(extraction, cand, dev, repeats, mode, max_tokens, style=style)
             v = rule.judge(current, after)
             entry |= {
                 "reason": edit.reason,
@@ -281,11 +284,13 @@ async def heldout_gain(
     seed: int = 7,
     resamples: int = 2000,
     mode: Literal["tool", "json"] = "tool",
+    style: ReadingStyle = PLAIN,
+    max_tokens: int = 8192,
 ) -> HeldoutGain:
     """Base vs final on the half the coach never saw, once, with its uncertainty."""
     _only(heldout, "heldout")
-    b = await measure(extraction, base_prompt, heldout, repeats, mode)
-    f = await measure(extraction, final_prompt, heldout, repeats, mode)
+    b = await measure(extraction, base_prompt, heldout, repeats, mode, max_tokens, style=style)
+    f = await measure(extraction, final_prompt, heldout, repeats, mode, max_tokens, style=style)
     bt, ft = b.tender_accuracy(), f.tender_accuracy()
     diffs = [ft[t] - bt[t] for t in bt]
     rng = random.Random(seed)
