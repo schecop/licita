@@ -2,4 +2,30 @@
 # description the extraction model reads. Empty: every field as defined in
 # src/licita/extract/fields.py. A coach run proposes a file like this one (runs/coach/); adopting
 # it is copying the reviewed lines here.
-{}
+# technical_solvency: the coach's E23 'rule' variant (kept by the rule, heldout neutral),
+# adopted by Pablo on 25 Nov, plus the new-companies convention (licita.extract.fields)
+technical_solvency: 'Solvencia técnica o profesional tal como la exige el pliego. Tipos de criterio: importe
+  de servicios similares = similar_services, relación de trabajos sin importe mínimo = works_list, titulación
+  o experiencia de directivos, responsables o técnicos como medio de solvencia = staff, otro = other (por
+  ejemplo requisitos sobre el producto o la solución ofertada). Las certificaciones de la empresa van
+  solo en certifications, no aquí. Un requisito por cada exigencia que el licitador debe cumplir; dentro
+  de cada requisito, las alternativas entre las que puede elegir (''o bien'', ''alguno o algunos de los
+  siguientes medios''). Una exigencia sin alternativa es un requisito con una sola alternativa: ''a elegir
+  volumen de negocios o informe bancario y, de forma obligatoria, un seguro'' son dos requisitos, el primero
+  con dos alternativas. Un criterio por medio de solvencia, no por documento acreditativo, forma de acreditación
+  ni viñeta. Si dentro de un mismo medio la relación de servicios va acompañada de certificados de buena
+  ejecución con un importe mínimo (''además de la relación se presentarán tres certificados de importe
+  igual o superior a…''), es un único similar_services con ese importe; works_list solo si ningún importe
+  mínimo condiciona el medio. Una cláusula ''adicionalmente'' que pide ejecutar varios proyectos o servicios
+  concretos es un solo criterio other. El personal exigido como solvencia es un solo criterio staff aunque
+  nombre varios perfiles. No repitas una alternativa ni un requisito. El seguro que el adjudicatario debe
+  suscribir para ejecutar el contrato no es solvencia: solo cuenta el que el licitador acredita para participar.
+  Cada criterio lleva text, la exigencia en pocas palabras del pliego (no más de 15). amount_eur si el
+  pliego da la cifra en euros en los fragmentos (aunque también dé la fórmula); si solo da una fórmula,
+  o remite a otro apartado para la cifra, multiple y base (''1,5 veces el valor anual medio'' = 1.5 y
+  annual_value; ''igual o superior al valor estimado'' = 1 y estimated_value; sobre el presupuesto de
+  licitación = budget). Ignora los medios con la casilla sin marcar (☐). Los medios previstos solo para
+  empresas de nueva creación (sin cuentas anuales depositadas o con menos antigüedad de la que pide el
+  medio principal) no son requisitos del licitador: no los incluyas. Un requisito sin cifra (''capacidad
+  crediticia suficiente'', ''operar con normalidad en el tráfico mercantil'') sí lo es: va como other.
+  Si el pliego dice que no se exige, status not_required con su cita.'

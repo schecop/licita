@@ -62,6 +62,16 @@ def _solvency_schema(kinds: list[str]) -> dict[str, Any]:
     }
 
 
+# the convention Pablo set on 25 Nov (E23, label 20958054): a means offered only to newly
+# created companies is not a requirement of the bidder (the company is not new); a requirement
+# with no figure ("capacidad crediticia suficiente") is one, as `other`, so the decision sees it
+NEW_COMPANIES = (
+    "Los medios previstos solo para empresas de nueva creación (sin cuentas anuales depositadas "
+    "o con menos antigüedad de la que pide el medio principal) no son requisitos del licitador: "
+    "no los incluyas. Un requisito sin cifra ('capacidad crediticia suficiente', 'operar con "
+    "normalidad en el tráfico mercantil') sí lo es: va como other."
+)
+
 _SOLVENCY_SHAPE = (
     "Un requisito por cada exigencia que el licitador debe cumplir; dentro de cada requisito, las "
     "alternativas entre las que puede elegir ('o bien', 'alguno o algunos de los siguientes "
@@ -77,7 +87,8 @@ _SOLVENCY_SHAPE = (
     "también dé la fórmula); si solo da una fórmula, o remite a otro apartado para la cifra, "
     "multiple y base ('1,5 veces el valor anual medio' = 1.5 y annual_value; 'igual o superior "
     "al valor estimado' = 1 y estimated_value; sobre el presupuesto de licitación = budget). "
-    "Ignora los medios con la casilla sin marcar (☐). Si el pliego dice que no se exige, status "
+    "Ignora los medios con la casilla sin marcar (☐). " + NEW_COMPANIES + " "
+    "Si el pliego dice que no se exige, status "
     "not_required con su cita."
 )
 

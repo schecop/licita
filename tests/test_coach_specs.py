@@ -81,7 +81,8 @@ def test_a_spec_overlay_changes_only_its_field() -> None:
     fields = {f.name: f.description for g in groups for f in g.fields}
     assert fields["budget_eur"] == "otra descripción"
     assert fields["estimated_value_eur"] == description("estimated_value_eur")
-    assert load_specs() == {}  # production: the code's specs as they are
+    # production: only reviewed overlays (E23: technical solvency, adopted by Pablo on 25 Nov)
+    assert set(load_specs()) == {"technical_solvency"}
 
 
 def _coach() -> ScriptedLLM:

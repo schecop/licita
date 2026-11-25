@@ -231,6 +231,33 @@ How Licita got better, one question at a time: the hypothesis, the test, the num
 - **A `scoring` category, then the same check again** (dev re-measured, $0.19; the diagnose request is now saved, so the next check of the prompt alone reuses it, `--reuse`): the category text describes no case (a first draft named "the same certification with another name", the very dev case: priming again, removed). 20958050 filed as scoring with the right evidence; 20935452 model_noise; 20823692 still right. One new label_doubt, 20958054: right this time, the label is `confidence: low` and its note says "Pablo to decide the convention", and nothing explains why the new-company block is left out. Hand-offs: 2 of 2 valid (E20: 0 of 2).
 - **Also seen:** the diagnosis varies between runs on nearly the same misses (20958054 spec -> label_doubt; max duration spec -> model_noise). One diagnosis is one sample; if it decides what gets edited, ask it 2-3 times and keep what repeats.
 
+## E23 · The coach, second run: hardened rule, placebo, labels' notes (25 Nov)
+- **Setup:** as E20 with the E21 rule (8-repeat baseline, a fix only in the edited field 4/4 and confirmed on 4 fresh repeats, a break only from a solid cell), a placebo in every pattern, the leak check, the labels' notes and the parsing / scoring categories (E22). Stopped by budget after 2 of 6 spec patterns. $2.53 (the heldout ran after the $2 stop).
+- **Diagnosis:** 13 patterns: spec 6, model_noise 4, retrieval 1, scoring 1 (20958050), label_doubt 1 (20958054, the low-confidence label awaiting Pablo's convention).
+- **Variants:** required staff: 3 of 3 passed (rule, confirmation), the counterexample kept (fixes 20906490 and 20957998). Technical solvency, first pattern: 0 of 3; one fixed 20836815 and then broke 20906490 on its confirmation, which rejected it. Technical solvency, second pattern ("a list of services plus certificates with a minimum amount is one similar_services"): 2 of 2 passed, the rule kept (fixes 20823692 and 20836815). Placebo: kept 0 of 2.
+- **Result:** dev 90.6% -> 94.4%; heldout (scope, solvency) 87.6% -> 87.1%, gain -0.5 points, 95% interval -3.3 .. +2.4 (n = 10): no gain shown, and no harm shown.
+- **Reading it:** the rule now keeps only stable fixes (placebo 0 of 2, a fix that broke on confirmation rejected), and the fixes did not carry to the heldout half, as far as 10 tenders can tell: the heldout may hold few cases of these patterns. The staff counterexample paraphrases two dev clauses closely (it passed the 8-word leak check by rewording): a looser form of fitting dev.
+- **Decision (Pablo, 25 Nov):** adopt the technical-solvency rule (general; it spells out E13's "one criterion per means"), not the staff counterexample (it paraphrases dev clauses). Also the new-companies convention for label 20958054, by hand and unmeasured until E24: a means offered only to newly created companies is not a requirement; a requirement with no figure is, as `other` (`licita.extract.fields.NEW_COMPANIES`, in the code's solvency rule and in the adopted spec).
+
+## E24 · The whole pipeline end to end, after E16-E23 (25 Nov)
+- **Test:** the 20 labelled tenders analysed again with everything in production (live profile, region open, ticks in the PDF text, reasons before the verdict, discards on proof at 0.90, the adopted spec and convention), one pass each, `--today 2026-11-21`; `licita eval`. $0.22. Previous analyses kept in `runs/analyses-2026-11-25-pre-e23/`.
+- **Result:**
+
+| | 24 Nov saved analyses | now |
+|---|---|---|
+| gate (a labelled go discarded) | passed | **passed** |
+| outcome accuracy (what the company sees) | 45% (9/20) | **85% (17/20)**, Wilson low 64% |
+| candidates that were no-gos | 9 | **3** |
+| decision accuracy | 80% | 90% |
+| wrong fields (retrieval / reading / invented) | 20 (1 / 17 / 2) | **16 (1 / 12 / 3)** |
+| economic solvency | 75% | **95%** |
+| technical solvency | 65% | 70% |
+
+- **Reading it:** every discard by the model now rests on a proof, so the threshold curve is flat from 0.50 to 0.95: no discard depends on the model's stated confidence any more. Both labelled gos are candidates as gos (Calp at 0.50, GOC at 0.60), not as a question or a doubtful no-go. The 3 errors are all on the cheap side, candidates that were no-gos: genomics (20934632, judgement only, a go at 0.55), a SaaS product (20957310, a no-go at 0.80 with no proof), and 20957998, whose technical-solvency quote failed its check (the model wrote "tendrán" for the pliego's "habrán de tener"; nothing to do with the ticks), leaving solvency unestablished.
+- **Caveats:** one pass per tender; 2 labelled gos, so the gate is weak evidence; the 20 labels were also the development set of most of these changes.
+
+
+
 ## Next
 - Technical solvency's secondary criteria: check the 7 left against the PDFs (model or label?).
 - Decision variance: the same tender decided 3 times, to know what a 1-in-20 change means.

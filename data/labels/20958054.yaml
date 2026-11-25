@@ -31,11 +31,13 @@ fields:
       quote: La cifra de negocio global del licitador en el mejor ejercicio dentro de los tres últimos
         deberá ser igual o superior a 90.000 euros al año.
     checked: corrected
-    confidence: low
+    confidence: high
     note: 'Second requirement in the same list: "El licitador debe operar con normalidad en el tráfico
-      mercantil y disponer de capacidad crediticia suficiente" (a bank declaration, Sobre 1 e). Labelled
-      as `other` because it is stated as a solvency requirement; low only because it is a convention
-      question (does a requirement with no figure count as a criterion?). Pablo to decide the convention.'
+      mercantil y disponer de capacidad crediticia suficiente" (a bank declaration, Sobre 1 e), labelled
+      as `other`. Convention set by Pablo on 25 Nov (E23, flagged by the coach): a requirement with no
+      figure counts, as `other`; the means offered only to newly created companies without deposited
+      accounts (net worth or insurance in place of the turnover) is not a requirement of the bidder and
+      is left out (licita.extract.fields.NEW_COMPANIES).'
     model_check: verified
   technical_solvency:
     value:
