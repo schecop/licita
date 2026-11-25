@@ -1,0 +1,5 @@
+# Field descriptions laid over the code's (licita.extract.specs, ADR-0007): field name -> the
+# description the extraction model reads. Empty: every field as defined in
+# src/licita/extract/fields.py. A coach run proposes a file like this one (runs/coach/); adopting
+# it is copying the reviewed lines here.
+{}

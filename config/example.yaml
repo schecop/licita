@@ -61,11 +61,20 @@ knowledge:                      # what Licita learns about the company (ADR-0004
   taxonomy_path: data/company/taxonomy.yaml
   max_followups: 3              # incomplete answers before the fact is stored as incomplete
 
-coach:                          # the coach's run (licita.coach). Fixed by Pablo on 22 Nov before the
-  iterations: 5                 # first run (coach Sonnet 5.5); the keep rule never changes during a run
-  repeats: 3                    # measurements per prompt, for the noise
-  min_gain: 0.03                # keep an edit only if dev accuracy rises >= 3 points...
-  z: 1.0                        # ...and gain - z * standard error > 0 (above the noise)...
-  max_field_drop: 0.05          # ...and no field loses more than 5 points
+coach:                          # the coach's run (licita.coach.specs_loop, ADR-0007); the keep rule is
+  max_clusters: 4               # fixed before a run and never changes during it (Pablo, 25 Nov:
+  variants: 3                   # hardened against an A/A simulation, docs/experiments.md E21)
+  placebo: true                 # + the current spec as a variant: the rule must never keep it
+  base_repeats: 8               # the baseline, measured once and judged against by every variant
+  repeats: 4                    # per variant; a cell is one tender's field
+  first: 2                      # first stage: stop when the variant can no longer pass (exact)
+  confirm: 4                    # a passing variant must pass again on 4 fresh repeats
+  wrong_at: 0.375               # fixed = wrong in the baseline (<= 3 of 8) in the edited field...
+  fixed_at: 1.0                 # ...and right in 4 of 4, and again in the 4 of the confirmation
+  right_at: 1.0                 # broken = solid in the baseline (8 of 8) in any field of the group...
+  broken_at: 0.5                # ...and right in <= 2 of 4
+  min_fixed: 1                  # keep: >= 1 cell fixed...
+  max_broken: 0                 # ...and none broken
+  heldout_repeats: 3            # base vs final specs on heldout, once, the changed groups
   max_usd: 2.0                  # the run stops once this much is spent
   seed: 7                       # bootstrap of the heldout interval

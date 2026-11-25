@@ -119,14 +119,25 @@ class KnowledgeConfig(_Strict):
 
 
 class CoachConfig(_Strict):
-    """The coach's run (licita.coach). Fixed by Pablo on 22 Nov before the first run: the keep
-    rule is set before a run and never changed during it."""
+    """The coach's run (licita.coach.specs_loop, ADR-0007). The keep rule is set before a run
+    and never changed during it. 24 Nov: cells, not percentages (the 22 Nov rule, +3 points of
+    mean accuracy over every field, could not be met by any one-field fix: one cell ~1 point).
+    25 Nov: hardened against an A/A simulation (licita.coach.specs_loop.CellRule, E21)."""
 
-    iterations: int = Field(default=5, ge=1)
-    repeats: int = Field(default=3, ge=1)  # per measurement: the noise estimate
-    min_gain: float = Field(default=0.03, ge=0)  # absolute accuracy on dev (0.03 = 3 points)
-    z: float = Field(default=1.0, ge=0)  # gain - z * standard error must stay above 0
-    max_field_drop: float = Field(default=0.05, ge=0)  # no field may lose more than this
+    max_clusters: int = Field(default=4, ge=1)  # spec patterns worked on per run
+    variants: int = Field(default=3, ge=1)  # variants proposed per pattern (+ 1 placebo)
+    placebo: bool = True  # the A/A control in every pattern: the current spec as a variant
+    base_repeats: int = Field(default=8, ge=1)  # the baseline, measured once, judged by all
+    repeats: int = Field(default=4, ge=2)  # per variant, in total
+    first: int = Field(default=2, ge=1)  # repeats of the first stage (exact early stop)
+    confirm: int = Field(default=4, ge=0)  # fresh repeats a passing variant must pass again
+    wrong_at: float = Field(default=3 / 8, ge=0, le=1)  # wrong in the baseline: <= 3 of 8
+    fixed_at: float = Field(default=1.0, ge=0, le=1)  # fixed: right in 4 of 4 (and confirm)
+    right_at: float = Field(default=1.0, ge=0, le=1)  # solid in the baseline: 8 of 8
+    broken_at: float = Field(default=0.5, ge=0, le=1)  # broken: a solid cell right <= 2 of 4
+    min_fixed: int = Field(default=1, ge=1)  # cells of the edited field fixed
+    max_broken: int = Field(default=0, ge=0)  # cells of the group broken
+    heldout_repeats: int = Field(default=3, ge=1)
     max_usd: float = Field(default=2.0, gt=0)  # the run stops once this much is spent
     seed: int = 7  # the bootstrap of the heldout interval
 

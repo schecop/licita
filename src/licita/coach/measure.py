@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import statistics
-from collections.abc import Coroutine, Mapping, Sequence
+from collections.abc import Collection, Coroutine, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -23,7 +23,7 @@ from typing import Any, Literal
 from licita.documents.chunk import Chunk
 from licita.evals.labels import Label
 from licita.evals.score import value_correct
-from licita.extract.citations import FieldResult
+from licita.extract.citations import FieldResult, quote_in
 from licita.extract.extractor import PLAIN, Failure, ReadingStyle, extract_group, field_results
 from licita.extract.fields import GROUPS, FieldGroup
 from licita.llm.base import LLMClient
@@ -75,12 +75,14 @@ async def extract_fields(
     max_tokens: int = 4096,
     cache: bool = False,
     style: ReadingStyle = PLAIN,
+    groups: Sequence[FieldGroup] = GROUPS,
+    only: Collection[str] | None = None,
 ) -> dict[str, FieldResult]:
     """The extraction node, minus retrieval: one call per field group, citations checked.
 
     With `cache` (every group sees the same chunks), the first group runs alone so it writes the
     cache before the others read it; launched together, all of them would write it."""
-    groups = [g for g in GROUPS if g.name in tender.hits]
+    groups = [g for g in groups if g.name in tender.hits and (only is None or g.name in only)]
 
     def one(g: FieldGroup) -> Coroutine[Any, Any, dict[str, Any] | Failure]:
         return extract_group(llm, prompt, g, tender.hits[g.name], mode, max_tokens, cache, style)
@@ -92,10 +94,16 @@ async def extract_fields(
     return field_results(groups, raws, tender.chunks)
 
 
-def score_fields(tender: FrozenTender, fields: Mapping[str, FieldResult]) -> dict[str, bool]:
-    """Labelled field -> right or wrong, by the rule `licita eval` uses."""
+def score_fields(
+    tender: FrozenTender,
+    fields: Mapping[str, FieldResult],
+    names: Collection[str] | None = None,
+) -> dict[str, bool]:
+    """Labelled field -> right or wrong, by the rule `licita eval` uses (only `names`, if given)."""
     result = {}
     for name, gold in tender.label.fields.items():
+        if names is not None and name not in names:
+            continue
         f = fields.get(name)
         result[name] = value_correct(
             name, gold, f.value if f else None, f.check if f else "missing"
@@ -113,6 +121,13 @@ class Miss:
     predicted: Any
     check: str
     gold_quote: str | None
+    # what the coach needs to tell a misreading from a bad spec or a doubtful label (24 Nov):
+    # the passage the model cited, the passage that holds the labelled quote, and whether that
+    # passage was among those the model was shown (False: retrieval, no spec can fix it)
+    predicted_quote: str | None = None
+    predicted_passage: str | None = None
+    gold_passage: str | None = None
+    shown: bool | None = None
 
 
 @dataclass
@@ -143,6 +158,35 @@ class Measurement:
         return statistics.stdev(self.repeat_accuracy) if len(self.repeat_accuracy) > 1 else 0.0
 
 
+def _passage(text: str, quote: str | None, width: int = 1400) -> str:
+    """The part of a passage around a quote (the whole passage when short or no quote found)."""
+    if len(text) <= width:
+        return text
+    at = text.lower().find((quote or "")[:40].lower()) if quote else -1
+    start = max(0, at - width // 3) if at >= 0 else 0
+    return ("…" if start else "") + text[start : start + width] + "…"
+
+
+def _context(
+    t: FrozenTender, name: str, f: FieldResult | None, group: str | None
+) -> dict[str, Any]:
+    gold = t.label.fields[name]
+    quote = getattr(gold.where, "quote", None)
+    shown_ids = [h.chunk.id for h in t.hits.get(group or "", [])]
+    holding = [cid for cid, c in t.chunks.items() if quote and quote_in(quote, c.text)]
+    in_shown = [cid for cid in holding if cid in shown_ids]
+    gold_id = next(iter(in_shown or holding), None)
+    pred = f.citation if f else None
+    return {
+        "predicted_quote": pred.quote if pred else None,
+        "predicted_passage": _passage(t.chunks[pred.chunk_id].text, pred.quote)
+        if pred and pred.chunk_id in t.chunks
+        else None,
+        "gold_passage": _passage(t.chunks[gold_id].text, quote) if gold_id else None,
+        "shown": bool(in_shown) if holding else None,
+    }
+
+
 async def measure(
     llm: LLMClient,
     prompt: str,
@@ -152,37 +196,47 @@ async def measure(
     max_tokens: int = 4096,
     cache: bool = False,
     style: ReadingStyle = PLAIN,
+    groups: Sequence[FieldGroup] = GROUPS,
+    only: Collection[str] | None = None,
 ) -> Measurement:
+    """`only`: the group names to extract and score (the rest are left out of the cells): a
+    change to one field's spec changes only its group's call, so only that group is re-run."""
+    names = {f.name for g in groups if only is None or g.name in only for f in g.fields}
+    group_of = {f.name: g.name for g in groups for f in g.fields}
     right: dict[str, dict[str, int]] = {t.number: {} for t in tenders}
     repeat_accuracy: list[float] = []
-    misses: list[Miss] = []
-    for r in range(repeats):
+    # the latest wrong answer of each cell, from any repeat: a cell wrong in 2 of 4 repeats is a
+    # miss the coach must see even if the last repeat got it right
+    misses_by_cell: dict[tuple[str, str], Miss] = {}
+    for _ in range(repeats):
         scored = await asyncio.gather(
-            *(extract_fields(llm, prompt, t, mode, max_tokens, cache, style) for t in tenders)
+            *(
+                extract_fields(llm, prompt, t, mode, max_tokens, cache, style, groups, only)
+                for t in tenders
+            )
         )
         cells = 0
         hits = 0
         for t, fields in zip(tenders, scored, strict=True):
-            for name, ok in score_fields(t, fields).items():
+            for name, ok in score_fields(t, fields, names).items():
                 right[t.number][name] = right[t.number].get(name, 0) + int(ok)
                 cells += 1
                 hits += int(ok)
-                if not ok and r == repeats - 1:
+                if not ok:
                     gold = t.label.fields[name]
                     f = fields.get(name)
-                    misses.append(
-                        Miss(
-                            t.number,
-                            name,
-                            gold.value,
-                            f.value if f else None,
-                            f.check if f else "missing",
-                            getattr(gold.where, "quote", None),
-                        )
+                    misses_by_cell[(t.number, name)] = Miss(
+                        t.number,
+                        name,
+                        gold.value,
+                        f.value if f else None,
+                        f.check if f else "missing",
+                        getattr(gold.where, "quote", None),
+                        **_context(t, name, f, group_of.get(name)),
                     )
         repeat_accuracy.append(hits / cells if cells else 0.0)
     per_tender = {t: {n: k / repeats for n, k in f.items()} for t, f in right.items()}
-    return Measurement(per_tender, repeat_accuracy, misses)
+    return Measurement(per_tender, repeat_accuracy, list(misses_by_cell.values()))
 
 
 def load_frozen(

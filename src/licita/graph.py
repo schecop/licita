@@ -44,6 +44,7 @@ from licita.documents.source import local_documents, tender_folder
 from licita.extract.citations import Citation, FieldResult
 from licita.extract.extractor import ReadingStyle, extract_group, field_results
 from licita.extract.fields import GROUPS, FieldGroup
+from licita.extract.specs import apply_specs, load_specs
 from licita.knowledge import Fact, FactKey
 from licita.llm.base import LLMClient
 from licita.llm.metered import Call
@@ -90,6 +91,8 @@ class Deps:
     catalogue: list[FactKey] = field(default_factory=list)
     # reorders each search's hybrid candidates (llm.rerank); None: the hybrid ranking as it is
     reranker: Reranker | None = None
+    # field descriptions over the code's (prompts/field_specs.yaml, ADR-0007)
+    field_specs: dict[str, str] = field(default_factory=load_specs)
 
     def __post_init__(self) -> None:
         self.extraction_prompt = self.extraction_prompt or (PROMPTS / "extraction.md").read_text(
@@ -224,6 +227,7 @@ def _nodes(d: Deps) -> dict[str, Node]:
         return out
 
     async def extract(s: TenderState) -> dict[str, Any]:
+        groups = apply_specs(d.field_specs)  # the field descriptions the coach may edit
         raws = await asyncio.gather(
             *(
                 extract_group(
@@ -235,10 +239,10 @@ def _nodes(d: Deps) -> dict[str, Node]:
                     a.extraction_max_tokens,
                     style=ReadingStyle(a.reading_status, a.reading_xml),
                 )
-                for g in GROUPS
+                for g in groups
             )
         )
-        return {"fields": field_results(GROUPS, raws, s["chunks"])}
+        return {"fields": field_results(groups, raws, s["chunks"])}
 
     async def requirements(s: TenderState) -> dict[str, Any]:
         reqs = check_requirements(s["fields"], d.live, s["tender"])

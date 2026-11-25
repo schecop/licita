@@ -186,6 +186,34 @@ How Licita got better, one question at a time: the hypothesis, the test, the num
 - **Risk:** a proof is as good as the profile. "The company declares no audit profile" rests on staff.profiles being exhaustive; the code checks that the fact exists, not that it is read right (as with every citation). The gate on the labels is the guard, with 2 labelled gos.
 - **Decision (Pablo, 24 Nov):** in production (`analysis.decision_evidence`; `prompts/decision.md` is now the evidence prompt, the E18 one `decision_weigh.md`). Threshold stays at 0.90 for a no-go without proof. Each analysis saves its reasons against with their clause, fact and `proven`, for the company to read why a tender was discarded.
 
+## E20 · The rewritten coach, first run (25 Nov)
+- **Setup (ADR-0007):** diagnose the dev misses, edit field specs, 3 variants per spec pattern, staged measurement (2 + 2 repeats), keep rule fixed before the run: fixes >= 1 cell (wrong in the baseline, right in >= 3 of 4), breaks none; heldout once. Coach Sonnet 5.5, extraction Haiku 5.5. $1.59.
+- **Diagnosis (the part that worked):** 8 patterns: spec 3 (economic solvency: one means stated twice; required staff: a generic duty to assign the offered staff or a coordinator read as profiles; max duration: the exceptional continuity extension until a new contract added as a prórroga), label_doubt 2 (economic solvency insurance and net worth with unmarked boxes or taken out after the award, 20823692 / 20935452; certifications named differently, 20958050), schema_gap 1 (the new-company path, 20958054), retrieval 1, model_noise 1. Independently, the same boundaries E16 found by hand.
+- **Result:** dev 89.0% -> 92.8%; heldout (economics, scope, solvency) 86.0% -> 87.3%, gain +1.3 points, 95% interval -2.7 .. +7.7 (n = 10): no gain shown.
+- **The rule failed, not the coach (FAILURES.md):** 9 of 9 variants passed. Three economic-solvency variants each "fixed" 20823692's technical solvency, another field; a staff variant "fixed" 20906490's execution place, which the coach itself diagnosed as noise. Two holes: a cell right 2 of 4 in the baseline counted as wrong, so a coin flip landing 3 of 4 counted as a fix; and fixes counted in any field of the group, not only the edited one. The log also lacked each cell's baseline share, so a fix could not be checked from it.
+- **The edits themselves:** general and plausible (staff, duration), but the staff counterexample paraphrases two dev pliegos almost word for word: a leak the prompt forbids and nothing checks.
+- **Decision:** nothing adopted (`prompts/field_specs.yaml` untouched; proposal in `runs/coach/field_specs-20261125T185059.yaml`). Re-reading the result with a stricter rule after the fact would be moving the goalposts.
+- **Why the diagnosis worked, and the caveat (Pablo asked):** it had the evidence, not a summary (both passages); code gave it the facts it could compute (shown or not, right k of 4), so it judged only what needs judgement; it was allowed to say "not mine"; diagnosis and proposal were separate calls; it knew the pipeline. Caveat: "worked" means it agreed with E16, one other analyst, and the diagnose prompt's schema_gap example (new companies) primed one of its findings; the two label doubts were not primed, and Pablo checking them is the independent test.
+- **Learned:** give the analyst raw evidence plus code-computed facts; classify before acting, with "not mine" categories; never prime with examples from the data being evaluated; a keep rule needs as much care as a prompt; run an A/A placebo (an unchanged spec as a variant must be kept 0 times) before any paid run; count only the cells a change targets; log enough to re-check a "fix"; check generated text for leaks in code, not in the prompt; report diagnosis and uplift apart.
+
+## E21 · The keep rule tested against chance (A/A), and hardened (25 Nov)
+- **Question:** E20 kept 9 of 9 variants with no heldout gain. Would the rule keep a variant that changes nothing?
+- **Test:** `CellRule` run through `simulate` (the loop's own `hopeless`, `judge` and confirmation, $0): a solvency-like group, 10 tenders, field means as E20 measured them (per-cell rates were not logged: a plausible spread). A/A: 3 variants identical to the baseline, any keep is noise. A/B: one variant really fixes one cell (0.25 -> 0.95). Harm: the fix plus a real break of a solid cell. `scripts/aa_simulation.py`, 4,000 trials each.
+- **Result:**
+
+| rule | A/A false keep | A/B power | harm kept |
+|---|---|---|---|
+| E20 (2 of 4 = wrong, fixes in any field, shared 4-repeat baseline) | **36%** | 39% | 3.5% |
+| + fixes only in the edited field | 22% | 31% | 3.5% |
+| + wrong <= 1 of 4 | 12% | 22% | 2.5% |
+| + fixed 4 of 4 | 3% | 14% | 2.3% |
+| baseline 8, fixed 4/4, a break only from a solid (8/8) cell | 9.5% | 69% | 12% |
+| **chosen: + confirmation on 4 fresh repeats (4/4 again)** | **0.5%** | **49%** (75% for a full fix) | **1.9%** |
+
+- **Reading it:** three separate holes, each found by the simulation: coin-flip cells counted as fixes (regression to the mean); one baseline shared by every variant, so its bad luck is counted once per variant; three variants per pattern are three chances for noise (multiple comparisons). And a fourth on the other side: the "no harm" check was noisy too, flaky cells "broke" by chance and killed real fixes. More repeats go to the baseline (measured once) and to a confirmation (run only when a variant passes), not to every variant. The price: about half of real one-cell fixes are missed; a cell that was 50% right before can hardly ever be told from luck (21%).
+- **Also in the loop now:** a placebo in every pattern (the current spec as a variant; if it passes, nothing in that pattern is adopted), a leak check by code (8 words shared with the dev pliegos rejects a variant before it is measured), each baseline cell in the log. Tests: `test_the_hardened_rule_rejects_chance_and_the_e20_rule_did_not`, `test_a_variant_copying_dev_pliegos_is_caught_by_code`.
+- **Decision:** the chosen rule is the default (`config/example.yaml`, `CellRule`), fixed before the next run.
+
 ## Next
 - Technical solvency's secondary criteria: check the 7 left against the PDFs (model or label?).
 - Decision variance: the same tender decided 3 times, to know what a 1-in-20 change means.

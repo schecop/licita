@@ -15,6 +15,13 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Regression test / eval case:**
 -->
 
+## 2026-11-25 · The coach's keep rule counted coin flips as fixes
+- **Symptom:** the first run of the rewritten coach kept 9 of 9 variants, while the heldout showed no gain (+1.3 points, interval -2.7 .. +7.7).
+- **Found by:** reading which cells each variant "fixed": three economic-solvency variants all fixed the same technical-solvency cell (another field); a required-staff variant fixed an execution-place cell the coach had diagnosed as noise.
+- **Root cause (evals):** `CellRule` counted a cell right 2 of 4 times in the baseline as wrong (`wrong_at = 0.5`), so a flaky cell landing 3 of 4 after any change was a "fix" (regression to the mean); and it counted fixes in every field of the re-extracted group, not only the edited field. Written by Claude on 24 Nov, approved before the run; the unit tests checked the arithmetic, not the statistics.
+- **Fix (25 Nov, E21):** the rule tested against chance first: an A/A simulation through the loop's own code put the E20 rule at 36% false keeps. Hardened: a fix only in the edited field, wrong = <= 3 of 8 on an 8-repeat baseline, fixed = 4 of 4 and again on 4 fresh repeats, a break only from a solid cell; 0.5% false keeps, ~50% power. Plus a placebo variant in every pattern of a real run, a leak check, and each baseline cell logged.
+- **Regression test / eval case:** `test_the_hardened_rule_rejects_chance_and_the_e20_rule_did_not`, `test_a_variant_copying_dev_pliegos_is_caught_by_code` (tests/test_coach_specs.py); `scripts/aa_simulation.py`.
+
 ## 2026-11-24 · The region rule threw away remote IT work before anyone read it
 - **Symptom:** 41 open IT tenders in 5 days (16-20 Nov) passed CPV and budget and were dropped only because the feed's place of execution was outside the profile's regions: software development in Andalucía, RPA in Canarias, an API service in Andalucía. As many as passed every rule (42).
 - **Found by:** `scripts/funnel_audit.py`, asking where the rules can lose a go: every labelled tender had passed the rules, so no eval could see one they dropped.
