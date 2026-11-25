@@ -155,7 +155,7 @@ def coach_cli(cfg: AppConfig, run: bool) -> int:
                     f"  placebo: kept 0 of {controls} (the rule rejected every no-change control)"
                 )
             for cl in r.clusters:
-                if cl.kind in ("label_doubt", "schema_gap"):
+                if cl.kind in ("label_doubt", "schema_gap", "parsing"):
                     where = ", ".join(cl.tenders)
                     print(f"  for Pablo [{cl.kind}] {cl.field}: {cl.pattern} ({where})")
             if r.changed_groups:

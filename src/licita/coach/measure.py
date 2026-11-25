@@ -128,6 +128,10 @@ class Miss:
     predicted_passage: str | None = None
     gold_passage: str | None = None
     shown: bool | None = None
+    # the labeller's note: why the label says what it says (E20b: both "label doubts" of the
+    # first coach run were right labels whose notes explained them). Dev labels only: the coach
+    # never measures heldout, so it never sees a heldout note
+    label_note: str | None = None
 
 
 @dataclass
@@ -232,6 +236,7 @@ async def measure(
                         f.value if f else None,
                         f.check if f else "missing",
                         getattr(gold.where, "quote", None),
+                        label_note=gold.note,
                         **_context(t, name, f, group_of.get(name)),
                     )
         repeat_accuracy.append(hits / cells if cells else 0.0)

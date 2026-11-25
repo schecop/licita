@@ -48,7 +48,7 @@ from licita.retrieval.text import fold
 
 PROMPTS = Path("prompts")
 FIELDS = [f.name for g in GROUPS for f in g.fields]
-KINDS = ["spec", "label_doubt", "schema_gap", "retrieval", "model_noise"]
+KINDS = ["spec", "label_doubt", "schema_gap", "parsing", "retrieval", "model_noise"]
 VARIANT_KINDS = ["rule", "counterexample", "rewrite"]
 
 DIAGNOSE_SCHEMA = closed(
@@ -357,6 +357,8 @@ def render_miss(m: Miss, share: float, repeats: int) -> str:
         lines.append(f"- cita correcta: «{m.gold_quote}» (¿el modelo vio su fragmento? {shown})")
     if m.gold_passage and m.gold_passage != m.predicted_passage:
         lines.append(f"- fragmento de la cita correcta:\n<<<\n{m.gold_passage}\n>>>")
+    if m.label_note:
+        lines.append(f"- nota de quien etiquetó (por qué la etiqueta dice esto): {m.label_note}")
     return "\n".join(lines)
 
 
@@ -572,7 +574,9 @@ async def run_spec_coach(
             "cells": {f"{t}/{n}": v for t, fs in current.per_tender.items() for n, v in fs.items()},
         }
     )
-    dev_grams = ngrams(t.text for d in dev for t in d.chunks.values())
+    # the dev pliegos and the dev labels' notes: a spec may use neither word for word
+    notes = (f.note or "" for d in dev for f in d.label.fields.values())
+    dev_grams = ngrams([*(c.text for d in dev for c in d.chunks.values()), *notes])
     run = SpecRun(dict(specs), dict(specs), current, current)
     found = await diagnose(
         coach, diagnose_request(current, specs, rule.baseline_repeats, rule.right_at)
@@ -686,7 +690,9 @@ async def run_spec_coach(
             "placebo_kept": run.placebo_kept,
             "stopped": run.stopped,
             "final_specs": specs,
-            "for_a_person": [asdict(c) for c in found if c.kind in ("label_doubt", "schema_gap")],
+            "for_a_person": [
+                asdict(c) for c in found if c.kind in ("label_doubt", "schema_gap", "parsing")
+            ],
         }
     )
     return run

@@ -185,3 +185,19 @@ def test_the_heldout_gain_is_measured_on_the_changed_groups_only() -> None:
     )
     assert (g.base, g.final, g.gain, g.n) == (0.0, 1.0, 1.0, 2)
     assert len(ext.requests) == 4  # 2 tenders x 1 group x (base + final)
+
+
+def test_the_coach_reads_the_labellers_note_for_dev_misses() -> None:
+    """E20b: both label doubts of the first run were right labels whose notes explained them."""
+    from licita.coach.measure import measure
+    from licita.coach.specs_loop import render_miss
+
+    t = tender("111", "dev")
+    note = "Solo a) está marcada en la página renderizada; b) y c) no."
+    gold = t.label.fields["budget_eur"].model_copy(update={"note": note})
+    label = t.label.model_copy(update={"fields": {"budget_eur": gold}})
+    t = type(t)(label, t.hits, t.chunks)
+    m = asyncio.run(measure(ScriptedLLM([extractor]), "x", [t], repeats=1))
+    [miss] = m.misses
+    assert miss.label_note == note
+    assert note in render_miss(miss, 0.0, 1)

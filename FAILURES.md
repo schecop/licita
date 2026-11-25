@@ -82,7 +82,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Symptom:** MAZ (20823692) got an automatic no-go: "insurance €609,565 (1 x estimated_value): company €600,000 [fail]". The pliego's Anexo IV lists three economic solvency means with boxes; only a) turnover is ticked (rendered p27). The decision (no-go) happens to be right, for other reasons (a health-degree consultant, healthcare track record).
 - **Found by:** labelling the 11 new tenders; rendering the page.
 - **Root cause (PDF parsing → rules):** the same lost ticks as Zona Franca, now with a consequence: extraction read all three listed means as cumulative requirements and code failed the company on one that is not asked. The costliest error class (a false no-go by code), masked here by a correct final decision.
-- **Fix:** pending. Options in the Zona Franca entry (detect ticked shapes; or render the cuadro pages for a vision model). Until then: when a solvency clause offers boxed alternatives, the extraction should not report unticked ones (prompt), and code no-gos on insurance or net worth could go to review instead of auto.
+- **Fix (25 Nov, E22):** ticked and unticked boxes are detected among the page's drawings and written into the text as ☒ / ☐ where each box is: p27 now reads "☒ a) Declaración sobre el volumen...", "☐ b) Póliza de seguro...", "☐ c) Declaración del Patrimonio neto...". Takes effect when the tender is analysed again.
 - **Regression test / eval case:** 20823692, field `economic_solvency` (gold: turnover only); the label's notes say code no-gos on it must not count as precise.
 
 ## 2026-11-22 · "Solvency not established" blocks tenders that ask no solvency
@@ -145,8 +145,8 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Symptom:** Zona Franca's PCAP reads "Acreditación de la solvencia ... mediante clasificación: SI / NO" in the extracted text; the rendered page shows NO ticked. The model reported classification `not_found`.
 - **Found by:** labelling (rendering the page as an image to check).
 - **Root cause (PDF parsing):** the boxes are drawn shapes, not characters; PyMuPDF's text has no trace of which one is ticked. Some pliegos use ☒/☐ characters (Correos), which survive.
-- **Fix:** none yet. Options: detect filled box shapes next to "SI"/"NO" with PyMuPDF drawings, or render the cuadro pages and ask a vision model. Logged for after the week.
-- **Regression test / eval case:** 20836815, field `classification` (gold: waived, PCAP p8).
+- **Fix (25 Nov, E22):** `licita.documents.pdf.mark_checkboxes`: the drawn boxes are found (a small stroked square; ticked when an X is inside) and written as ☒ / ☐ between the words around them ("SI ☒ / NO ☐"). 242 of 250 boxes in the 20 pliegos placed, 8 left out rather than misplaced; the text of pages without boxes is unchanged (snapshot check).
+- **Regression test / eval case:** 20836815, field `classification` (gold: waived, PCAP p8); tests/test_checkboxes.py.
 
 ## 2026-11-22 · The labels drafted by the model were wrong in half the fields
 - **Symptom:** labelling 9 tenders from the model's drafts, 52% of fields had to be corrected: a second solvency criterion missed, a staff profile missed, certifications dropped from a list of nine, the client's own Director Técnico listed as a profile to supply, a coordinator invented.
