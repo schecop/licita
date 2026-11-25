@@ -48,7 +48,18 @@ from licita.retrieval.text import fold
 
 PROMPTS = Path("prompts")
 FIELDS = [f.name for g in GROUPS for f in g.fields]
-KINDS = ["spec", "label_doubt", "schema_gap", "parsing", "retrieval", "model_noise"]
+KINDS = [
+    "spec",
+    "label_doubt",
+    "schema_gap",
+    "parsing",
+    "scoring",
+    "retrieval",
+    "model_noise",
+]
+# what the coach hands to a person, never acts on: a label, the schema, the PDF reading, the
+# scorer. Measured on 25 Nov (E20b): hand-offs are the outputs no keep rule checks
+FOR_A_PERSON = ("label_doubt", "schema_gap", "parsing", "scoring")
 VARIANT_KINDS = ["rule", "counterexample", "rewrite"]
 
 DIAGNOSE_SCHEMA = closed(
@@ -690,9 +701,7 @@ async def run_spec_coach(
             "placebo_kept": run.placebo_kept,
             "stopped": run.stopped,
             "final_specs": specs,
-            "for_a_person": [
-                asdict(c) for c in found if c.kind in ("label_doubt", "schema_gap", "parsing")
-            ],
+            "for_a_person": [asdict(c) for c in found if c.kind in FOR_A_PERSON],
         }
     )
     return run

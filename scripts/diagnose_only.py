@@ -43,12 +43,16 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repeats", type=int, default=2)
     ap.add_argument("--run", action="store_true")
+    # a previous output: its measured misses (the coach's request) are reused, only the
+    # diagnosis runs again, so a change to the diagnose prompt is compared on the same input
+    ap.add_argument("--reuse", type=Path)
     a = ap.parse_args()
     load_env()
     cfg = load_config()
     dev, skipped = load_frozen(cfg, load_labels(split="dev"))
     groups = labelled_groups(dev)
-    calls_n = a.repeats * len(dev) * len(groups)
+    prev = json.loads(a.reuse.read_text("utf-8")) if a.reuse else None
+    calls_n = 0 if prev else a.repeats * len(dev) * len(groups)
     cost = USD_PER_CALL * calls_n + DIAGNOSE_USD
     print(f"dev {len(dev)} (skipped {skipped}), groups {sorted(groups)}, {a.repeats} repeats")
     print(f"{calls_n} extraction calls + 1 diagnosis: expected ~${cost:.2f}")
@@ -67,6 +71,12 @@ def main() -> None:
 
     async def go() -> dict[str, object]:
         try:
+            if prev is not None:
+                found = await diagnose(coach, str(prev["request"]))
+                again: dict[str, object] = dict(prev)
+                again["clusters"] = [asdict(c) for c in found or []]
+                again["reused"] = str(a.reuse)
+                return again
             m = await measure(
                 extraction,
                 (PROMPTS / "extraction.md").read_text("utf-8"),
@@ -79,11 +89,13 @@ def main() -> None:
                 only=groups,
             )
             cells = {f"{t}/{n}": v for t, fs in m.per_tender.items() for n, v in fs.items()}
-            found = await diagnose(coach, diagnose_request(m, specs, a.repeats, 0.75))
+            request = diagnose_request(m, specs, a.repeats, 0.75)
+            found = await diagnose(coach, request)
             return {
                 "accuracy": m.accuracy,
                 "fields": m.field_accuracy(),
                 "cells": cells,
+                "request": request,
                 "clusters": [asdict(c) for c in found or []],
             }
         finally:

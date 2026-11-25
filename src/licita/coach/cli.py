@@ -20,7 +20,13 @@ from pathlib import Path
 
 from licita import budget
 from licita.coach.measure import load_frozen
-from licita.coach.specs_loop import CellRule, heldout_gain, labelled_groups, run_spec_coach
+from licita.coach.specs_loop import (
+    FOR_A_PERSON,
+    CellRule,
+    heldout_gain,
+    labelled_groups,
+    run_spec_coach,
+)
 from licita.config import AppConfig
 from licita.evals.labels import load_labels
 from licita.extract.extractor import ReadingStyle
@@ -155,7 +161,7 @@ def coach_cli(cfg: AppConfig, run: bool) -> int:
                     f"  placebo: kept 0 of {controls} (the rule rejected every no-change control)"
                 )
             for cl in r.clusters:
-                if cl.kind in ("label_doubt", "schema_gap", "parsing"):
+                if cl.kind in FOR_A_PERSON:
                     where = ", ".join(cl.tenders)
                     print(f"  for Pablo [{cl.kind}] {cl.field}: {cl.pattern} ({where})")
             if r.changed_groups:

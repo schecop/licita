@@ -201,3 +201,29 @@ def test_the_coach_reads_the_labellers_note_for_dev_misses() -> None:
     [miss] = m.misses
     assert miss.label_note == note
     assert note in render_miss(miss, 0.0, 1)
+
+
+def test_what_is_not_the_coachs_goes_to_a_person_and_is_never_edited(tmp_path: Path) -> None:
+    """Hand-offs (label, schema, PDF reading, scorer) are reported, never worked on."""
+    from licita.coach.specs_loop import DIAGNOSE_SCHEMA, FOR_A_PERSON
+
+    kinds = DIAGNOSE_SCHEMA["properties"]["clusters"]["items"]["properties"]["kind"]["enum"]
+    assert set(FOR_A_PERSON) <= set(kinds) and "scoring" in FOR_A_PERSON
+    diagnosis = call(
+        "diagnose",
+        clusters=[
+            {
+                "field": "budget_eur",
+                "pattern": "mismo valor, otro formato",
+                "kind": "scoring",
+                "tenders": ["111"],
+                "evidence": "el modelo da la misma cifra; la comparación no la reconoce",
+            }
+        ],
+    )
+    ext = ScriptedLLM([extractor] * 16)
+    log = tmp_path / "coach.jsonl"
+    run = asyncio.run(run_spec_coach(ScriptedLLM([diagnosis]), ext, "x", DEV, CellRule(), log))
+    assert run.steps == [] and run.final_specs == {}  # nothing proposed, nothing edited
+    end = json.loads(log.read_text("utf-8").splitlines()[-1])
+    assert [c["kind"] for c in end["for_a_person"]] == ["scoring"]
