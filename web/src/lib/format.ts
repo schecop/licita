@@ -1,0 +1,278 @@
+import type { Reason, Stage, Status } from './types'
+
+const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
+
+function num(v: unknown): number {
+  return typeof v === 'string' ? Number(v) : typeof v === 'number' ? v : NaN
+}
+
+export function money(v: unknown): string {
+  const n = num(v)
+  return Number.isFinite(n) ? eur.format(n) : '—'
+}
+
+/** 25.785 € → «25,8 k€», 1.226.050 € → «1,23 M€». */
+export function moneyShort(v: unknown): string {
+  const n = num(v)
+  if (!Number.isFinite(n)) return '—'
+  if (n >= 1e6) return `${(n / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 2 })} M€`
+  if (n >= 1e3) return `${(n / 1e3).toLocaleString('es-ES', { maximumFractionDigits: 1 })} k€`
+  return eur.format(n)
+}
+
+export function date(v: string | null | undefined, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }): string {
+  if (!v) return '—'
+  const d = new Date(v)
+  return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString('es-ES', opts)
+}
+
+export function dateTime(v: string | null | undefined): string {
+  if (!v) return '—'
+  const d = new Date(v)
+  return Number.isNaN(d.getTime()) ? v : d.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
+/** Whole days from `today` to `v` (negative when past). */
+export function daysUntil(v: string | null | undefined, today: Date = new Date()): number | null {
+  if (!v) return null
+  const d = new Date(v)
+  if (Number.isNaN(d.getTime())) return null
+  const a = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+  const b = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+  return Math.round((b - a) / 86_400_000)
+}
+
+export function daysLabel(days: number | null): string {
+  if (days === null) return 'sin plazo'
+  if (days < 0) return `cerró hace ${-days} d`
+  if (days === 0) return 'cierra hoy'
+  if (days === 1) return 'cierra mañana'
+  return `${days} días`
+}
+
+export const STATUS: Record<Status, { label: string; short: string; tone: string; dot: string; soft: string; text: string }> = {
+  candidate: { label: 'Candidata', short: 'Candidata', tone: 'candidate', dot: 'bg-candidate', soft: 'bg-candidate-soft', text: 'text-candidate' },
+  needs_info: { label: 'Pregunta para ti', short: 'Pregunta', tone: 'question', dot: 'bg-question', soft: 'bg-question-soft', text: 'text-question' },
+  discarded: { label: 'Descartada', short: 'Descartada', tone: 'discarded', dot: 'bg-discarded', soft: 'bg-discarded-soft', text: 'text-discarded' },
+}
+
+export const STAGES: { id: Stage; label: string; hint: string }[] = [
+  { id: 'nueva', label: 'Nueva', hint: 'Aún no la habéis mirado' },
+  { id: 'interesa', label: 'Interesa', hint: 'Vale la pena estudiarla' },
+  { id: 'preparando', label: 'Preparando oferta', hint: 'Estáis preparando la documentación' },
+  { id: 'presentada', label: 'Presentada', hint: 'Oferta enviada, a la espera' },
+  { id: 'ganada', label: 'Ganada', hint: 'Adjudicada a vosotros' },
+  { id: 'perdida', label: 'Perdida', hint: 'Adjudicada a otro licitador' },
+  { id: 'no_interesa', label: 'No interesa', hint: 'Decidisteis no presentaros' },
+]
+export const STAGE_LABEL: Record<Stage, string> = Object.fromEntries(STAGES.map((s) => [s.id, s.label])) as Record<Stage, string>
+
+export const REASONS: { id: Reason; label: string; hint: string }[] = [
+  { id: 'actividad', label: 'No es nuestra actividad', hint: 'Licita aprenderá qué servicios no prestáis' },
+  { id: 'presupuesto', label: 'Presupuesto', hint: 'Demasiado pequeño o demasiado grande' },
+  { id: 'zona', label: 'Zona / presencialidad', hint: 'No podéis dar servicio allí' },
+  { id: 'solvencia', label: 'Solvencia o certificaciones', hint: 'Nos ayuda a revisar el análisis' },
+  { id: 'plazo', label: 'Plazo', hint: 'No da tiempo a preparar la oferta' },
+  { id: 'capacidad', label: 'Sin capacidad ahora', hint: 'Temporal: no cambia vuestro perfil' },
+  { id: 'otro', label: 'Otro motivo', hint: 'Contádnoslo abajo' },
+]
+
+export const FIELD_NAMES: Record<string, string> = {
+  contract_object: 'Objeto del contrato',
+  budget_eur: 'Presupuesto base (sin IVA)',
+  estimated_value_eur: 'Valor estimado',
+  duration_months: 'Duración inicial',
+  max_duration_months: 'Duración máxima',
+  submission_deadline: 'Fin de plazo de ofertas',
+  economic_solvency: 'Solvencia económica',
+  technical_solvency: 'Solvencia técnica',
+  certifications: 'Certificaciones',
+  classification: 'Clasificación',
+  required_staff: 'Personal exigido',
+  execution_place: 'Lugar de ejecución',
+  award_criteria: 'Criterios de adjudicación',
+}
+
+export const CHECK_LABEL: Record<string, string> = {
+  verified: 'cita verificada',
+  explicit_none: 'el pliego dice que no hay',
+  not_found: 'no encontrado en los pliegos',
+  bad_quote: 'cita no verificada',
+  unverified: 'sin verificar',
+}
+
+export const NODES: { id: string; label: string; what: string }[] = [
+  { id: 'screen', label: 'Reglas de la empresa', what: 'CPV, importe, plazo y zona, por código' },
+  { id: 'load_documents', label: 'Pliegos', what: 'Pliego administrativo y técnico' },
+  { id: 'retrieve', label: 'Búsqueda en los pliegos', what: 'Búsqueda híbrida y reordenado' },
+  { id: 'extract', label: 'Extracción con citas', what: '13 campos, cada uno con su cita' },
+  { id: 'requirements', label: 'Requisitos frente al perfil', what: 'Solvencia y certificaciones, por código' },
+  { id: 'decide', label: 'Decisión', what: 'Razones a favor y en contra, con pruebas' },
+]
+
+export const DOC_LABEL: Record<string, string> = {
+  PCAP: 'Pliego administrativo',
+  PPT: 'Pliego técnico',
+}
+export function docOf(chunk: string): string {
+  return chunk.split(':')[0]
+}
+
+export const KEY_LABEL: Record<string, string> = {
+  'delivery.onsite': 'Trabajo presencial',
+  'services.lines': 'Servicios que prestáis',
+  'tech.stack': 'Tecnologías',
+  'vendors.partnerships': 'Acuerdos con fabricantes',
+  'staff.certifications': 'Certificaciones del equipo',
+  'staff.profiles': 'Perfiles del equipo',
+  'track_record.projects': 'Proyectos realizados',
+  'commercial.terms': 'Condiciones comerciales',
+  'finance.solvency': 'Solvencia de la empresa',
+}
+
+export const SOURCE_LABEL: Record<string, string> = {
+  onboarding: 'alta',
+  question: 'respuesta a Licita',
+  correction: 'corrección',
+  manual: 'editado por vosotros',
+}
+
+const TERMS: [RegExp, string][] = [
+  [/solvency not established from the pliegos/g, 'solvencia no establecida en los pliegos'],
+  [/the pliego requires none/g, 'el pliego no exige ninguna'],
+  [/every project counted/g, 'contando todos los proyectos'],
+  [/amount met/g, 'importe cubierto'],
+  [/best year/g, 'mejor año'],
+  [/by year/g, 'por año'],
+  [/similar services/g, 'servicios similares'],
+  [/works_list/g, 'relación de trabajos'],
+  [/economic_solvency/g, 'solvencia económica'],
+  [/technical_solvency/g, 'solvencia técnica'],
+  [/estimated_value/g, 'valor estimado'],
+  [/annual_value/g, 'valor anual'],
+  [/net_worth/g, 'patrimonio neto'],
+  [/turnover/g, 'volumen de negocios'],
+  [/insurance/g, 'seguro RC'],
+  [/\bbudget\b/g, 'presupuesto'],
+  [/\bstaff\b/g, 'medios personales'],
+  [/\bother\b/g, 'otro'],
+  [/no amount/g, 'sin importe'],
+  [/\bunknown\b/g, 'desconocido'],
+  [/\bpositive\b/g, 'positivo'],
+  [/bad_quote/g, 'cita no verificada'],
+  [/not_found/g, 'no encontrada'],
+  [/certification /g, 'certificación '],
+  [/requires (.+?): not held/g, 'exige $1: no la tenéis'],
+  [/requires (.+?): held/g, 'exige $1: la tenéis'],
+  [/requires (.+?): company is (.+?)(?=;|$)/g, 'exige $1: tenéis $2'],
+  [/\brequires\b/g, 'exige'],
+  [/company/g, 'empresa'],
+  [/ OR /g, ' o '],
+  [/\[pass\]/g, '✓'],
+  [/\[fail\]/g, '✗'],
+  [/\[open\]/g, '(abierto)'],
+]
+
+/** The code's reasons (rules, requirements) are written for the log, in English: in Spanish. */
+export function humanize(text: string): string {
+  let out = text.replace(/€([\d,]+)/g, (_, d: string) => `${Number(d.replace(/,/g, '')).toLocaleString('es-ES')} €`)
+  for (const [re, to] of TERMS) out = out.replace(re, to)
+  return out
+}
+
+export function requirementName(name: string): string {
+  if (name === 'economic_solvency') return 'Solvencia económica'
+  if (name === 'technical_solvency') return 'Solvencia técnica'
+  if (name.startsWith('certification ')) return `Certificación ${name.slice('certification '.length)}`
+  return name
+}
+
+/** A one-line reason for a list row: the model's sentence, or the code's reason in Spanish. */
+export function rowReason(reason: string, by: string): string {
+  if (by !== 'rules' && by !== 'requirements') return reason.replace(/\s*\[[a-z :]+\]\s*$/i, '')
+  const parts = reason.split(/;\s*/).map((p) => p.split(':')[0]).filter(Boolean)
+  if (reason.startsWith('solvency not established')) return 'No se ha podido establecer la solvencia exigida en los pliegos: queda como candidata para que la reviséis.'
+  const names = [...new Set(parts.map((p) => requirementName(p.trim())))]
+  return `El pliego exige ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` y ${names.length - 3} más` : ''}, y vuestro perfil no lo cumple.`
+}
+
+const KINDS: Record<string, string> = {
+  turnover: 'volumen de negocios',
+  insurance: 'seguro de responsabilidad civil',
+  net_worth: 'patrimonio neto',
+  similar_services: 'servicios similares',
+  works_list: 'relación de trabajos',
+  staff: 'medios personales',
+  other: 'otro requisito',
+}
+
+function describe(o: Record<string, unknown>): string {
+  if ('kind' in o) {
+    const k = KINDS[String(o.kind)] ?? String(o.kind)
+    if (typeof o.amount_eur === 'number') return `${k} ≥ ${money(o.amount_eur)}`
+    if (typeof o.multiple === 'number') return `${k} ≥ ${o.multiple}× ${humanize(String(o.base ?? ''))}`
+    if (typeof o.text === 'string') return `${k}: ${o.text}`
+    return k
+  }
+  if ('criterion' in o) return `${String(o.criterion)}${o.weight != null ? ` (${String(o.weight)})` : ''}`
+  if ('role' in o || 'profile' in o) {
+    const name = String(o.role ?? o.profile)
+    const count = typeof o.count === 'number' ? `${o.count} × ` : ''
+    return `${count}${name}`
+  }
+  return Object.entries(o)
+    .filter(([, x]) => x !== null && x !== undefined && x !== '' && typeof x !== 'object')
+    .map(([, x]) => String(x))
+    .join(', ')
+}
+
+/** A field value, short and readable. */
+export function show(v: unknown, field?: string): string {
+  if (v === null || v === undefined) return '—'
+  if (typeof v === 'number') {
+    if (field?.endsWith('_eur')) return money(v)
+    if (field?.endsWith('_months')) return `${v.toLocaleString('es-ES')} meses`
+    return Number.isInteger(v) ? v.toLocaleString('es-ES') : v.toLocaleString('es-ES', { maximumFractionDigits: 2 })
+  }
+  if (typeof v === 'string') return field === 'submission_deadline' ? dateTime(v) : v
+  if (typeof v === 'boolean') return v ? 'sí' : 'no'
+  if (Array.isArray(v)) {
+    if (v.length === 0) return 'ninguno'
+    return v.map((x) => (typeof x === 'object' && x !== null ? describe(x as Record<string, unknown>) : String(x))).join(' · ')
+  }
+  if (typeof v === 'object') {
+    const o = v as Record<string, unknown>
+    if (Array.isArray(o.requirements)) {
+      const reqs = (o.requirements as { alternatives?: Record<string, unknown>[] }[])
+        .map((r) => (r.alternatives ?? []).map(describe))
+        .filter((alts) => alts.length > 0)
+        .map((alts) => (alts.length > 1 ? `(${alts.join(' — o bien — ')})` : alts[0]))
+      return reqs.length ? reqs.join(' + ') : 'no exigida'
+    }
+    if (typeof o.status === 'string' && 'value' in o) {
+      const status: Record<string, string> = { required: 'exigida', alternative: 'alternativa a la solvencia', not_required: 'no exigida' }
+      const label = status[o.status] ?? o.status
+      return o.value ? `${String(o.value)} (${label})` : label
+    }
+    if (Array.isArray(o.criteria)) {
+      const crit = (o.criteria as Record<string, unknown>[]).map(describe)
+      return crit.length ? crit.join(o.any_of ? ' — o bien — ' : ' + ') : 'no exigida'
+    }
+    return describe(o)
+  }
+  return String(v)
+}
+
+/** Award criteria as {name, weight} for a chart, when the field has weights. */
+export function awardCriteria(v: unknown): { name: string; weight: number }[] {
+  if (!Array.isArray(v)) return []
+  return v
+    .map((x) => x as Record<string, unknown>)
+    .filter((x) => typeof x.weight === 'number')
+    .map((x) => ({ name: String(x.criterion ?? x.name ?? ''), weight: x.weight as number }))
+}
+
+export function greeting(d: Date = new Date()): string {
+  const h = d.getHours()
+  return h < 13 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches'
+}
