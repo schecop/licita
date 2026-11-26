@@ -392,7 +392,13 @@ def main(
     inbox = sub.add_parser("inbox", help="open tenders that pass the deterministic rules")
     inbox.add_argument("--today", type=date.fromisoformat, default=None)
     inbox.add_argument("--no-go", action="store_true", help="also list IT tenders the rules drop")
+    sub.add_parser("mcp", help="serve the tenders to Claude over MCP (stdio, read-only)")
     args = parser.parse_args(argv)
+    if args.command == "mcp":  # stdout is the protocol channel: nothing may print before it
+        from licita.mcp_server import main as serve_mcp
+
+        serve_mcp(cfg)
+        return 0
     load_env()  # keys for the models and Langfuse; variables already set in the shell win
     # Windows consoles and pipes default to cp1252: Spanish text and ✓ would crash print()
     if isinstance(sys.stdout, io.TextIOWrapper):

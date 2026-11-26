@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "licita": {
+      "command": "uv",
+      "args": ["run", "licita", "mcp"]
+    }
+  }
+}

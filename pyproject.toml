@@ -10,6 +10,7 @@ dependencies = [
     "httpx>=0.28.1",
     "jsonschema>=4.26.0",
     "langgraph>=1.2.22",
+    "mcp>=2.3.0",
     "numpy>=2.5.5",
     "pydantic>=2.14.3",
     "pymupdf>=2.1",
