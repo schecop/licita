@@ -4,7 +4,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 
 **Classes:** ingestion · PDF parsing · retrieval · extraction · rules · model · labels · front
 
-**Summary by class:** ingestion 4 · rules 8 · PDF parsing 4 · extraction 8 · model 5 · labels 2
+**Summary by class:** ingestion 4 · rules 8 · PDF parsing 4 · extraction 8 · model 5 · labels 2 · front 2
 
 <!-- Template:
 ## YYYY-MM-DD · <short title>
@@ -14,6 +14,20 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Fix:**
 - **Regression test / eval case:**
 -->
+
+## 2026-11-25 · The search job hung its own test, and could hang a client
+- **Symptom:** the API test of «Búscame licitaciones» never finished (moved to the background after 120 s): the SSE stream waited for events that never came.
+- **Found by:** test (tests/test_api.py), the first run.
+- **Root cause (front):** without `with TestClient(app)`, each request runs on its own event loop, so the job's asyncio task died with the request that started it; `Jobs.follow` waited on `status == "running"` forever. The same could happen in production to a job whose task dies without writing `error` (a server restart mid-run).
+- **Fix:** the test client opens one loop for the whole test (as a server has); `follow` stops when the job's task is done or missing, not only on a status flag; a job read back from disk with no `done`/`error` is `lost`, not `running`.
+- **Regression test / eval case:** `test_the_search_job_runs_in_the_background_and_its_log_resumes` (tests/test_api.py).
+
+## 2026-11-25 · The new front did not build: index.html written as cp1252
+- **Symptom:** `vite build` failed with "Could not load index.html - stream did not contain valid UTF-8".
+- **Found by:** `npm run build`.
+- **Root cause (front):** a Python one-off edited `index.html` with `Path.write_text` and no encoding; on this Windows box the default is cp1252, so «públicas» was written in a legacy encoding.
+- **Fix:** converted with `iconv` to UTF-8; every scripted edit passes `encoding="utf-8"` (noted in Claude's memory with the heredoc rule).
+- **Regression test / eval case:** CI's web job builds the front (`npm run build`), now with `npm run lint` and `npm test`.
 
 ## 2026-11-25 · The coach's keep rule counted coin flips as fixes
 - **Symptom:** the first run of the rewritten coach kept 9 of 9 variants, while the heldout showed no gain (+1.3 points, interval -2.7 .. +7.7).

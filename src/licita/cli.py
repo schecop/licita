@@ -20,9 +20,8 @@ from licita.answers import (
     ReadingFailed,
     Saved,
     answer,
-    load_taxonomy,
+    open_knowledge,
     open_question,
-    seed_facts,
 )
 from licita.config import AppConfig, load_config
 from licita.env import MissingSecretError, load_env
@@ -34,7 +33,7 @@ from licita.llm.metered import Call, Metered
 from licita.placsp.audit import audit
 from licita.placsp.feed import MADRID, parse_page
 from licita.placsp.fetch import FeedFetcher, NotAFeedError
-from licita.profile import SOLVENCY_KEY, CompanyProfile, load_profile, solvency_seed
+from licita.profile import CompanyProfile, load_profile
 from licita.rules import Screening, screen
 from licita.store import Store
 from licita.tracing import LangfuseExporter, Trace
@@ -148,13 +147,8 @@ def print_event(e: Event) -> None:
 
 
 def _knowledge(cfg: AppConfig, profile: CompanyProfile) -> KnowledgeStore:
-    """The company knowledge, with the seed taxonomy and the onboarding facts loaded (both are
-    no-ops once done: unchanged keys are not re-versioned, learned facts never overwritten)."""
-    ks = KnowledgeStore(cfg.placsp.db_path)
-    load_taxonomy(ks, cfg.knowledge.taxonomy_path)
-    seed = {SOLVENCY_KEY: solvency_seed(profile), **profile.knowledge}
-    seed_facts(ks, cfg.knowledge.company_id, seed, answered_by="onboarding")
-    return ks
+    """The company knowledge, seeded (`licita.answers.open_knowledge`)."""
+    return open_knowledge(cfg, profile)
 
 
 def _build_deps(

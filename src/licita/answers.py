@@ -28,8 +28,10 @@ from typing import Any
 import yaml
 from jsonschema import Draft202012Validator
 
+from licita.config import AppConfig
 from licita.knowledge import Fact, FactKey, FactStatus, KnowledgeStore
 from licita.llm.base import LLMClient, ToolSpec, UserMessage
+from licita.profile import SOLVENCY_KEY, CompanyProfile, solvency_seed
 
 TOOL = "record_fact"
 PROMPT = Path("prompts/fact_extraction.md")
@@ -66,6 +68,17 @@ def seed_facts(
             )
         )
     return stored
+
+
+def open_knowledge(cfg: AppConfig, profile: CompanyProfile) -> KnowledgeStore:
+    """The company knowledge, with the seed taxonomy and the onboarding facts loaded (both are
+    no-ops once done: unchanged keys are not re-versioned, learned facts never overwritten).
+    The one way to open it, for the command line and the API alike."""
+    ks = KnowledgeStore(cfg.placsp.db_path)
+    load_taxonomy(ks, cfg.knowledge.taxonomy_path)
+    seed = {SOLVENCY_KEY: solvency_seed(profile), **profile.knowledge}
+    seed_facts(ks, cfg.knowledge.company_id, seed, answered_by="onboarding")
+    return ks
 
 
 # --- validation -----------------------------------------------------------------------------

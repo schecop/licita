@@ -41,6 +41,9 @@ class PlacspConfig(_Strict):
     db_path: Path = Path("data/licita.db")
     throttle_seconds: float = Field(default=2.0, ge=1.0)
     max_pages: int = Field(default=20, ge=1)
+    # pages the web's «Búscame licitaciones» may read: the newest only (a weekday is ~7 pages of
+    # ~15 MB); a full catch-up is `licita ingest`, run on purpose
+    search_max_pages: int = Field(default=3, ge=1)
     # largest share of open tenders allowed to miss each field before the audit warns
     # (licita.placsp.audit has the baseline these come from)
     audit_max_missing: dict[str, float] = {
@@ -116,6 +119,8 @@ class KnowledgeConfig(_Strict):
     taxonomy_path: Path = Path("data/company/taxonomy.yaml")
     # company answers that still leave something missing before the fact is stored incomplete
     max_followups: int = Field(default=3, ge=0)
+    # days a tender the company threw away stays restorable from the trash (licita.tracking)
+    trash_retention_days: int = Field(default=30, ge=1)
 
 
 class CoachConfig(_Strict):
