@@ -1,4 +1,4 @@
-import type { Company, JobInfo, Outcome, Reason, Stage, Suggestion, TenderDetail, TenderRow } from './types'
+import type { Company, JobInfo, Outcome, Question, Reason, Stage, Suggestion, TenderDetail, TenderRow } from './types'
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, {
@@ -40,6 +40,7 @@ export const api = {
     call<{ status: string; question?: string; missing?: string[] }>('POST', `/api/questions/${id}/answer`, { text }),
   search: () => call<JobInfo>('POST', '/api/search', {}),
   jobs: () => call<{ active: JobInfo | null; recent: JobInfo[] }>('GET', '/api/jobs'),
+  questions: () => call<{ questions: Question[]; live: boolean }>('GET', '/api/questions'),
   health: () => call<{ ok: boolean; live: boolean; today: string | null }>('GET', '/api/health'),
 }
 

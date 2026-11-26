@@ -2,7 +2,7 @@ import { AlertTriangle, ArrowUpRight, Check, CircleDot, Loader2, Radar, Sparkles
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { STATUS } from '@/lib/format'
+import { STATUS, VERDICT, verdictOf, type Verdict } from '@/lib/format'
 import { jobStore, progressOf, useJob } from '@/lib/job'
 import type { JobEvent, Status } from '@/lib/types'
 import { Button, cn } from './ui'
@@ -13,7 +13,7 @@ interface TenderBlock {
   index: number
   total: number
   nodes: { node: string; label: string; detail: string }[]
-  done: { status: Status; message: string } | null
+  done: { status: Status; message: string; verdict: Verdict } | null
 }
 interface StepBlock {
   id: string
@@ -36,7 +36,11 @@ export function buildLog(events: JobEvent[]): { steps: StepBlock[]; done: JobEve
     else if (e.type === 'tender_start' && cur())
       cur().tenders.push({ number: e.number ?? '', title: e.message, index: e.index ?? 0, total: e.total ?? 0, nodes: [], done: null })
     else if (e.type === 'node' && cur()?.tenders.length) cur().tenders[cur().tenders.length - 1].nodes.push({ node: e.node ?? '', label: e.message, detail: e.detail ?? '' })
-    else if (e.type === 'tender_done' && cur()?.tenders.length) cur().tenders[cur().tenders.length - 1].done = { status: e.status ?? 'candidate', message: e.message }
+    else if (e.type === 'tender_done' && cur()?.tenders.length) cur().tenders[cur().tenders.length - 1].done = {
+        status: e.status ?? 'candidate',
+        message: e.message,
+        verdict: verdictOf({ status: e.status ?? 'candidate', decision: e.decision ?? null, decided_by: e.decided_by ?? 'model', proven: e.proven ?? false }),
+      }
     else if (e.type === 'done') done = e
     else if (e.type === 'error') error = e
   }
@@ -50,7 +54,7 @@ function Spinner({ className }: { className?: string }) {
 function TenderLine({ t, base, live }: { t: TenderBlock; base: string; live: boolean }) {
   const [open, setOpen] = useState(false)
   const expanded = open || (live && !t.done)
-  const s = t.done ? STATUS[t.done.status] : null
+  const s = t.done ? VERDICT[t.done.verdict] : null
   return (
     <motion.li initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} className="py-1">
       <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-start gap-2 text-left">
@@ -162,11 +166,11 @@ function Summary({ e, base }: { e: JobEvent; base: string }) {
         {(['candidate', 'needs_info', 'discarded'] as Status[]).map((k) => (
           <div key={k} className={cn('rounded-lg px-3 py-2', STATUS[k].soft)}>
             <div className={cn('text-2xl font-semibold tabular', STATUS[k].text)}>{c[k] ?? 0}</div>
-            <div className="text-xs text-muted-foreground">{k === 'candidate' ? 'candidatas' : k === 'needs_info' ? 'preguntas para ti' : 'descartadas con cita'}</div>
+            <div className="text-xs text-muted-foreground">{k === 'candidate' ? 'candidatas' : k === 'needs_info' ? 'preguntas para vosotros' : 'descartadas con cita'}</div>
           </div>
         ))}
       </div>
-      {!!e.pending && <p className="mt-3 text-xs text-muted-foreground">{e.pending} candidatas más esperan a que sus pliegos se descarguen.</p>}
+      {!!e.pending && <p className="mt-3 text-xs text-muted-foreground">{e.pending} licitaciones más pasan vuestras reglas y esperan a que se descarguen sus pliegos.</p>}
       <Button asChild variant="primary" size="sm" className="mt-3">
         <Link to={base}>Ver mis licitaciones</Link>
       </Button>

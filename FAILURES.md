@@ -4,7 +4,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 
 **Classes:** ingestion · PDF parsing · retrieval · extraction · rules · model · labels · front
 
-**Summary by class:** ingestion 4 · rules 8 · PDF parsing 4 · extraction 8 · model 5 · labels 2 · front 2
+**Summary by class:** ingestion 4 · rules 8 · PDF parsing 4 · extraction 8 · model 5 · labels 2 · front 3
 
 <!-- Template:
 ## YYYY-MM-DD · <short title>
@@ -14,6 +14,13 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Fix:**
 - **Regression test / eval case:**
 -->
+
+## 2026-11-26 · The web asked the company four questions no tender was waiting for
+- **Symptom:** «Preguntas» showed 4 open questions (staff profiles, tech stack, projects, on-site work) on topics the profile showed as complete, while the inbox counted 0 questions; three screens contradicted each other.
+- **Found by:** the UI/UX review agent (Opus), walking the three variants.
+- **Root cause (front):** questions 9-12 were opened by analyses on 22-23 Nov; every tender has been re-analysed since (E24) and none asks any more, but a question stays open in the store until answered, and the API listed every open one. The front counted rows with `needs_info` in some places and questions in others.
+- **Fix:** the API lists a question only while some tender's current analysis still needs that fact (with the tenders waiting and whether the topic is already known); every screen reads `/api/questions`. Re-asking a known topic for a detail more stays (22 Nov design). Store untouched.
+- **Regression test / eval case:** `test_only_questions_a_current_analysis_waits_on_are_listed` (tests/test_api.py).
 
 ## 2026-11-25 · The search job hung its own test, and could hang a client
 - **Symptom:** the API test of «Búscame licitaciones» never finished (moved to the background after 120 s): the SSE stream waited for events that never came.

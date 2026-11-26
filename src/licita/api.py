@@ -195,6 +195,45 @@ def create_app(
             for p in sorted(d.glob("*.pdf"))
         ]
 
+    def _waits_on(n: str, key: str) -> bool:
+        """Does the tender's current analysis still need this company fact? A tender with no
+        saved analysis is taken as waiting (nothing says otherwise)."""
+        p = analyses / f"{n}.json"
+        if not p.exists():
+            return True
+        needs = json.loads(p.read_text("utf-8"))["outcome"].get("needs_info") or []
+        return key in {x["key"] if isinstance(x, dict) else x for x in needs}
+
+    def _open_questions(ks: KnowledgeStore) -> list[dict[str, Any]]:
+        """The questions some tender is waiting on now. A question stays open in the store until
+        it is answered, but a tender re-analysed since (and no longer asking) is not waiting for
+        it: listing it asks the company for nothing that matters. `known` says the topic already
+        has a complete fact, so the question asks for a detail more, from what is known."""
+        out = []
+        for q in ks.questions(company):
+            waiting = [n for n in q.tenders if _waits_on(n, q.key)]
+            if not waiting:
+                continue
+            f = ks.fact(company, q.key)
+            out.append(
+                {
+                    "id": q.id,
+                    "key": q.key,
+                    "status": q.status,
+                    "tenders": waiting,
+                    "titles": {n: _title(n) for n in waiting},
+                    "known": f is not None and f.status == "complete",
+                    "turns": [{"role": t.role, "text": t.text} for t in ks.turns(q.id)],
+                }
+            )
+        return out
+
+    def _title(n: str) -> str:
+        p = analyses / f"{n}.json"
+        if p.exists():
+            return str(json.loads(p.read_text("utf-8"))["title"])
+        return n
+
     @app.get("/api/health")
     def health() -> dict[str, Any]:
         return {"ok": True, "live": live(), "today": os.environ.get("LICITA_TODAY")}
@@ -213,7 +252,13 @@ def create_app(
                 st = states.get(n) or tr.state(n)
                 if st.trashed != trashed:
                     continue
-                rows.append(_row(n, json.loads(p.read_text("utf-8")), st))
+                row = _row(n, json.loads(p.read_text("utf-8")), st)
+                if trashed:  # the company's own reason, shown in the trash
+                    fb = [h for h in tr.history(n) if h["kind"] == "feedback"]
+                    row["discard"] = (
+                        {"reason": fb[-1]["reason"], "text": fb[-1]["text"]} if fb else None
+                    )
+                rows.append(row)
             return rows
         finally:
             tr.close()
@@ -436,16 +481,7 @@ def create_app(
                 }
                 for k in ks.fact_keys()
             ]
-            questions = [
-                {
-                    "id": q.id,
-                    "key": q.key,
-                    "status": q.status,
-                    "tenders": q.tenders,
-                    "turns": [{"role": t.role, "text": t.text} for t in ks.turns(q.id)],
-                }
-                for q in ks.questions(company)
-            ]
+            questions = _open_questions(ks)
             suggestions = [s.__dict__ for s in tr.suggestions()]
             live_p = live_profile(profile, facts)
         finally:
@@ -514,16 +550,7 @@ def create_app(
         """What Licita needs to know about the company, and what it knows."""
         ks = KnowledgeStore(cfg.placsp.db_path)
         try:
-            qs = [
-                {
-                    "id": q.id,
-                    "key": q.key,
-                    "status": q.status,
-                    "tenders": q.tenders,
-                    "turns": [{"role": t.role, "text": t.text} for t in ks.turns(q.id)],
-                }
-                for q in ks.questions(company)
-            ]
+            qs = _open_questions(ks)
             facts = [
                 {
                     "key": f.key,

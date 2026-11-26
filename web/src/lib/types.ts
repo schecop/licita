@@ -46,6 +46,7 @@ export interface TenderRow {
   proven: boolean
   stage: Stage
   trashed_at: string | null
+  discard?: { reason: Reason; text: string } | null // the company's reason, in the trash
   expires_at: string | null
   updated_at: string | null
   cost_usd: number
@@ -132,7 +133,9 @@ export interface Question {
   id: number
   key: string
   status: string
-  tenders: string[]
+  tenders: string[] // the tenders whose current analysis waits on it
+  titles: Record<string, string>
+  known: boolean // the topic already has a complete fact: it asks for a detail more
   turns: { role: 'licita' | 'company'; text: string }[]
 }
 
@@ -173,6 +176,9 @@ export interface JobEvent {
   node?: string
   detail?: string
   status?: Status
+  decision?: 'go' | 'no_go' | null
+  decided_by?: string
+  proven?: boolean
   title?: string
   index?: number
   total?: number

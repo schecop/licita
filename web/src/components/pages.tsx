@@ -3,13 +3,14 @@ import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
-import { REASONS, dateTime, daysUntil } from '@/lib/format'
+import { REASONS, daysUntil, eventTime } from '@/lib/format'
+import { shifted } from '@/lib/clock'
 import { getToday, invalidate, useLoad } from '@/lib/hooks'
 import { useJob } from '@/lib/job'
 import type { Citation } from '@/lib/types'
 import { AgentLog, SearchButton } from './agent'
 import type { PdfTarget } from './PdfViewer'
-import { Appear, StatusBadge, TenderMeta } from './tender'
+import { Appear, TenderMeta, VerdictBadge } from './tender'
 import { Button, Card, Empty, Skeleton } from './ui'
 
 export function SearchPage({ base }: { base: string }) {
@@ -30,7 +31,7 @@ export function SearchPage({ base }: { base: string }) {
           <>
             <div className="mb-4 flex items-center justify-between text-xs text-muted-foreground">
               <span>{running ? 'En curso' : 'Última búsqueda'}</span>
-              {job && <span className="font-mono">{dateTime(job.started_at)}</span>}
+              {job && <span className="font-mono">{eventTime(job.started_at)}</span>}
             </div>
             <AgentLog events={events} base={base} />
           </>
@@ -54,24 +55,35 @@ export function TrashPage({ base }: { base: string }) {
         <Skeleton className="h-40" />
       ) : !data?.length ? (
         <Empty icon={<Trash2 />} title="La papelera está vacía">
-          Cuando descartéis una licitación, vendrá aquí con el motivo.
+          Cuando descartéis una licitación, vendrá aquí con vuestro motivo.
         </Empty>
       ) : (
         <div className="space-y-2">
           {data.map((t, i) => {
-            const left = daysUntil(t.expires_at, getToday())
+            const left = daysUntil(shifted(t.expires_at), getToday())
+            const why = t.discard ? REASONS.find((r) => r.id === t.discard?.reason)?.label : null
             return (
               <Appear key={t.number} i={i}>
                 <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <StatusBadge status={t.status} />
+                      <VerdictBadge t={t} />
                       <span className="text-xs text-muted-foreground">se elimina en {left ?? '—'} días</span>
                     </div>
                     <Link to={`${base}/t/${t.number}`} className="mt-1 block truncate font-medium hover:text-primary">
                       {t.title}
                     </Link>
                     <TenderMeta t={t} className="mt-1" />
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      {why ? (
+                        <>
+                          Vuestro motivo: <span className="font-medium text-foreground">{why}</span>
+                          {t.discard?.text ? ` · «${t.discard.text}»` : ''}
+                        </>
+                      ) : (
+                        'Descartada sin motivo'
+                      )}
+                    </p>
                   </div>
                   <Button
                     variant="secondary"

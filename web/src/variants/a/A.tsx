@@ -22,12 +22,15 @@ import {
   Requirements,
   StageBadge,
   StageMenu,
-  StatusBadge,
   TenderActions,
+  TrashedBanner,
+  VerdictBadge,
+  VerdictDot,
 } from '@/components/tender'
+import { QuestionCard } from '@/components/profile'
 import { Button, Card, Empty, Input, Kbd, SectionTitle, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, cn } from '@/components/ui'
 import { api } from '@/lib/api'
-import { STATUS, daysUntil, moneyShort, rowReason } from '@/lib/format'
+import { VERDICT, daysUntil, moneyShort, rowReason, verdictOf, type Verdict } from '@/lib/format'
 import { getToday, useHotkeys, useLoad } from '@/lib/hooks'
 import type { Status, TenderRow } from '@/lib/types'
 
@@ -53,9 +56,10 @@ function NavItem({ to, icon: Icon, label, count, end }: { to: string; icon: type
 
 export function ShellA() {
   const { data } = useLoad(api.tenders)
+  const { data: qs } = useLoad(api.questions)
   const [open, setOpen] = useState(false)
   const review = data?.filter((t) => t.status !== 'discarded').length
-  const questions = data?.filter((t) => t.status === 'needs_info').length
+  const questions = qs?.questions.length
   const side = (
     <div className="flex h-full flex-col gap-4 p-3">
       <div className="flex items-center justify-between px-1.5 pt-1">
@@ -117,15 +121,16 @@ export function PageA({ children }: { children: React.ReactNode }) {
 type Filter = 'review' | 'all' | 'discarded'
 type Sort = 'deadline' | 'budget' | 'recent'
 
-const GROUPS: { status: Status; title: string }[] = [
-  { status: 'needs_info', title: 'Preguntas para vosotros' },
-  { status: 'candidate', title: 'Candidatas' },
-  { status: 'discarded', title: 'Descartadas por Licita' },
+const GROUPS: { id: Verdict[]; status: Status; title: string }[] = [
+  { id: ['question'], status: 'needs_info', title: 'Esperan una respuesta vuestra' },
+  { id: ['fits'], status: 'candidate', title: 'Encajan' },
+  { id: ['doubtful'], status: 'candidate', title: 'Dudosas: revisadlas' },
+  { id: ['proven', 'discarded'], status: 'discarded', title: 'Descartadas por Licita, con su cláusula' },
 ]
 
 function Row({ t, active, onOpen, onDiscard }: { t: TenderRow; active: boolean; onOpen: () => void; onDiscard: () => void }) {
-  const s = STATUS[t.status]
   const days = daysUntil(t.deadline, getToday())
+  const doubtful = verdictOf(t) === 'doubtful'
   return (
     <div
       role="button"
@@ -137,13 +142,16 @@ function Row({ t, active, onOpen, onDiscard }: { t: TenderRow; active: boolean; 
       )}
     >
       {active && <span className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
-      <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', s.dot)} />
+      <VerdictDot t={t} className="mt-1.5" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className={cn('truncate text-sm', t.stage === 'nueva' && t.status !== 'discarded' ? 'font-semibold' : 'font-medium')}>{t.title}</span>
           <StageBadge stage={t.stage} />
         </div>
-        <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{rowReason(t.reason, t.decided_by)}</p>
+        <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+          {doubtful && <span className="font-medium text-foreground">Licita duda: </span>}
+          {rowReason(t.reason, t.decided_by)}
+        </p>
         <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
           <span className="max-w-64 truncate">{t.buyer}</span>
         </div>
@@ -166,6 +174,33 @@ function Row({ t, active, onOpen, onDiscard }: { t: TenderRow; active: boolean; 
   )
 }
 
+export function QuestionsA() {
+  const { data, loading } = useLoad(api.questions)
+  return (
+    <PageA>
+      <div className="mx-auto max-w-3xl">
+        <h1 className="text-2xl font-semibold tracking-tight">Preguntas para vosotros</h1>
+        <p className="mt-1 mb-6 text-sm text-muted-foreground">
+          Cuando a Licita le falta un dato de la empresa para decidir, no se lo inventa: os lo pregunta. Cada respuesta sirve para todas las licitaciones que esperan.
+        </p>
+        {loading && !data ? (
+          <Skeleton className="h-40" />
+        ) : !data?.questions.length ? (
+          <Empty icon={<CircleHelp />} title="No hay preguntas pendientes">
+            Ninguna licitación espera un dato vuestro ahora mismo.
+          </Empty>
+        ) : (
+          <div className="space-y-3">
+            {data.questions.map((q) => (
+              <QuestionCard key={q.id} q={q} live={data.live} />
+            ))}
+          </div>
+        )}
+      </div>
+    </PageA>
+  )
+}
+
 export function InboxA({ only }: { only?: Status }) {
   const { n } = useParams()
   const nav = useNavigate()
@@ -174,7 +209,7 @@ export function InboxA({ only }: { only?: Status }) {
   const [sort, setSort] = useState<Sort>('deadline')
   const [q, setQ] = useState('')
   const [discard, setDiscard] = useState<TenderRow | null>(null)
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({ discarded: true })
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({ [GROUPS[3].title]: true })
 
   const rows = useMemo(() => {
     let r = data ?? []
@@ -189,7 +224,8 @@ export function InboxA({ only }: { only?: Status }) {
     return [...r].sort((a, b) => key(a) - key(b))
   }, [data, filter, sort, q, only])
 
-  const flat = GROUPS.flatMap((g) => (collapsed[g.status] && filter === 'all' ? [] : rows.filter((t) => t.status === g.status)))
+  const inGroup = (g: (typeof GROUPS)[number]) => rows.filter((t) => g.id.includes(verdictOf(t)))
+  const flat = GROUPS.flatMap((g) => (collapsed[g.title] && filter === 'all' ? [] : inGroup(g)))
   const idx = flat.findIndex((t) => t.number === n)
   const go = (i: number) => flat[i] && nav(`${BASE}/${only ? 'preguntas/' : ''}t/${flat[i].number}`)
   useHotkeys(
@@ -219,7 +255,7 @@ export function InboxA({ only }: { only?: Status }) {
                 [
                   ['review', 'Por revisar'],
                   ['all', 'Todas'],
-                  ['discarded', 'Descartadas'],
+                  ['discarded', 'Descartadas por Licita'],
                 ] as [Filter, string][]
               ).map(([id, label]) => (
                 <button key={id} type="button" onClick={() => setFilter(id)} className={cn('rounded-md px-2.5 py-1 font-medium', filter === id ? 'bg-card shadow-card' : 'text-muted-foreground')}>
@@ -253,18 +289,18 @@ export function InboxA({ only }: { only?: Status }) {
             </div>
           ) : (
             GROUPS.map((g) => {
-              const items = rows.filter((t) => t.status === g.status)
+              const items = inGroup(g)
               if (!items.length) return null
-              const closed = collapsed[g.status] && filter === 'all'
+              const closed = collapsed[g.title] && filter === 'all'
               return (
-                <div key={g.status}>
+                <div key={g.title}>
                   <button
                     type="button"
-                    onClick={() => setCollapsed((c) => ({ ...c, [g.status]: !c[g.status] }))}
+                    onClick={() => setCollapsed((c) => ({ ...c, [g.title]: !c[g.title] }))}
                     className="sticky top-0 z-10 flex w-full items-center gap-2 border-b border-border bg-background/95 px-4 py-2 text-xs font-medium text-muted-foreground backdrop-blur"
                   >
                     <ChevronDown className={cn('size-3.5 transition-transform', closed && '-rotate-90')} />
-                    <span className={cn('size-1.5 rounded-full', STATUS[g.status].dot)} />
+                    <span className={cn('size-1.5 rounded-full', VERDICT[g.id[0]].dot)} />
                     {g.title}
                     <span className="font-mono tabular">{items.length}</span>
                   </button>
@@ -335,10 +371,10 @@ function DetailA({ n, onClose }: { n: string; onClose: () => void }) {
       <Tabs value={tab} onValueChange={setTab} className="flex h-full flex-col">
         <div className="border-b border-border px-6 pt-4">
           <div className="flex items-center gap-2">
-            <StatusBadge status={d.status} />
+            <VerdictBadge t={d} />
             <span className="font-mono text-xs text-muted-foreground">{d.number}</span>
             <div className="ml-auto flex items-center gap-1">
-              <TenderActions t={d} compact />
+              <TenderActions t={d} compact onDiscarded={onClose} />
               <Button variant="ghost" size="iconSm" onClick={onClose} aria-label="Cerrar">
                 <X />
               </Button>
@@ -370,6 +406,7 @@ function DetailA({ n, onClose }: { n: string; onClose: () => void }) {
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <TabsContent value="resumen" className="space-y-5 p-6">
+            <TrashedBanner t={d} />
             <KeyFacts d={d} />
             <DecisionCard d={d} />
             <ProsCons d={d} />
@@ -384,7 +421,7 @@ function DetailA({ n, onClose }: { n: string; onClose: () => void }) {
           <TabsContent value="requisitos" className="space-y-6 p-6">
             <section>
               <SectionTitle>Requisitos frente a vuestro perfil</SectionTitle>
-              <Requirements items={d.requirements} />
+              <Requirements items={d.requirements} by={d.decided_by} />
             </section>
             <section>
               <SectionTitle>Lo que dicen los pliegos</SectionTitle>

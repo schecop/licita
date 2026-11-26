@@ -30,16 +30,22 @@ import {
   STAGES,
   STAGE_LABEL,
   STATUS,
+  VERDICT,
   awardCriteria,
   dateTime,
   daysLabel,
   daysUntil,
+  decisionCitation,
   docOf,
-  humanize,
+  eventTime,
+  explainRequirement,
+  fitLabel,
   requirementName,
   rowReason,
   show,
+  verdictOf,
 } from '@/lib/format'
+import { shifted } from '@/lib/clock'
 import { getToday, invalidate } from '@/lib/hooks'
 import type { Citation, HistoryItem, Reason, Requirement, Stage, Status, TenderDetail, TenderRow } from '@/lib/types'
 import { Badge, Button, Card, Dialog, DialogContent, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, SectionTitle, Textarea, Tooltip, cn } from './ui'
@@ -92,6 +98,23 @@ export function StatusBadge({ status, className }: { status: Status; className?:
       {s.label}
     </Badge>
   )
+}
+
+/** The status one step finer: «Encaja» / «Dudosa» for a candidate, «con prueba» for a discard. */
+export function VerdictBadge({ t, className }: { t: Pick<TenderRow, 'status' | 'decision' | 'decided_by' | 'proven'>; className?: string }) {
+  const v = VERDICT[verdictOf(t)]
+  return (
+    <Tooltip content={v.hint}>
+      <Badge className={cn(v.soft, v.text, 'cursor-default', className)}>
+        <span className={cn('size-2 rounded-full', v.dot)} />
+        {v.label}
+      </Badge>
+    </Tooltip>
+  )
+}
+
+export function VerdictDot({ t, className }: { t: Pick<TenderRow, 'status' | 'decision' | 'decided_by' | 'proven'>; className?: string }) {
+  return <span className={cn('size-2 shrink-0 rounded-full', VERDICT[verdictOf(t)].dot, className)} />
 }
 
 export function StageBadge({ stage }: { stage: Stage }) {
@@ -147,26 +170,37 @@ export function StageMenu({ t, onChange, children }: { t: Pick<TenderRow, 'numbe
 
 // --- discard with feedback ----------------------------------------------------------------------
 
-export function DiscardDialog({ t, open, onOpenChange, onDone }: { t: Pick<TenderRow, 'number' | 'title'>; open: boolean; onOpenChange: (o: boolean) => void; onDone?: () => void }) {
+export function DiscardDialog({ t, open, onOpenChange, onDone }: { t: Pick<TenderRow, 'number' | 'title' | 'stage'>; open: boolean; onOpenChange: (o: boolean) => void; onDone?: () => void }) {
   const [reason, setReason] = useState<Reason | null>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function send(action: 'trash' | 'no_interesa', skip = false) {
+  async function send(skip = false) {
     setBusy(true)
+    const before = t.stage
+    const undo = {
+      label: 'Deshacer',
+      onClick: async () => {
+        await api.setState(t.number, { trashed: false, stage: before })
+        toast.success('Recuperada')
+        invalidate()
+      },
+    }
     try {
       if (skip || !reason) {
-        await api.setState(t.number, action === 'trash' ? { trashed: true } : { stage: 'no_interesa' })
-        toast(action === 'trash' ? 'Movida a la papelera' : 'Marcada como «no interesa»', { icon: <Trash2 className="size-4" /> })
+        await api.setState(t.number, { trashed: true })
+        toast('Movida a la papelera', { icon: <Trash2 className="size-4" />, action: undo, duration: 10_000 })
       } else {
-        const r = await api.feedback(t.number, reason, text, action)
+        const r = await api.feedback(t.number, reason, text, 'trash')
         if (r.suggestion) {
-          toast.success('Gracias: Licita propone actualizar vuestro perfil', {
-            description: 'Revisad la propuesta en Perfil → Sugerencias.',
+          toast.success('Movida a la papelera. Licita propone actualizar vuestro perfil', {
+            description: 'Revisad la propuesta en Empresa → Sugerencias.',
             icon: <Lightbulb className="size-4" />,
+            action: undo,
+            duration: 10_000,
           })
         } else {
-          toast('Motivo guardado: nos ayuda a afinar las próximas búsquedas', { icon: <Check className="size-4" /> })
+          toast('Movida a la papelera, con vuestro motivo', { icon: <Check className="size-4" />, action: undo, duration: 10_000 })
         }
       }
       invalidate()
@@ -181,8 +215,10 @@ export function DiscardDialog({ t, open, onOpenChange, onDone }: { t: Pick<Tende
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="¿Por qué la descartáis?" description="Vuestro motivo enseña a Licita qué no os interesa. Nada cambia en vuestro perfil sin que lo aceptéis.">
-        <p className="mb-3 line-clamp-2 rounded-lg bg-muted px-3 py-2 text-sm">{t.title}</p>
+      <DialogContent title="¿Por qué la descartáis?" description="Va a la papelera 30 días. Vuestro motivo enseña a Licita qué no os interesa; nada cambia en vuestro perfil sin que lo aceptéis.">
+        <p className="mb-3 truncate rounded-lg bg-muted px-3 py-2 text-sm" title={t.title}>
+          {t.title}
+        </p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Motivo">
           {REASONS.map((r) => (
             <button
@@ -203,24 +239,19 @@ export function DiscardDialog({ t, open, onOpenChange, onDone }: { t: Pick<Tende
         </div>
         <Textarea className="mt-3" placeholder="Algo más que debamos saber (opcional)" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void send('trash', true)}>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void send(true)}>
             Descartar sin motivo
           </Button>
-          <div className="flex gap-2">
-            <Button variant="secondary" disabled={busy || !reason} onClick={() => void send('no_interesa')}>
-              No nos interesa
-            </Button>
-            <Button variant="primary" disabled={busy || !reason} onClick={() => void send('trash')}>
-              <Trash2 /> A la papelera
-            </Button>
-          </div>
+          <Button variant="primary" disabled={busy || !reason} onClick={() => void send()}>
+            <Trash2 /> Descartar con este motivo
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
   )
 }
 
-export function TenderActions({ t, compact }: { t: TenderRow; compact?: boolean }) {
+export function TenderActions({ t, compact, onDiscarded }: { t: TenderRow; compact?: boolean; onDiscarded?: () => void }) {
   const [open, setOpen] = useState(false)
   if (t.trashed_at) {
     return (
@@ -246,7 +277,20 @@ export function TenderActions({ t, compact }: { t: TenderRow; compact?: boolean 
           {!compact && 'Descartar'}
         </Button>
       </Tooltip>
-      <DiscardDialog t={t} open={open} onOpenChange={setOpen} />
+      <DiscardDialog t={t} open={open} onOpenChange={setOpen} onDone={onDiscarded} />
+    </div>
+  )
+}
+
+/** On a tender the company threw away: say so, and how long it can still come back. */
+export function TrashedBanner({ t }: { t: TenderRow }) {
+  if (!t.trashed_at) return null
+  const left = daysUntil(shifted(t.expires_at), getToday())
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted px-4 py-3 text-sm">
+      <Trash2 className="size-4 text-muted-foreground" />
+      <span className="flex-1">En la papelera · se elimina en {left ?? '—'} días.</span>
+      <TenderActions t={t} />
     </div>
   )
 }
@@ -262,24 +306,28 @@ const BY: Record<string, string> = {
 
 export function DecisionCard({ d, className }: { d: TenderDetail; className?: string }) {
   const o = d.outcome
-  const s = STATUS[o.status]
+  const verdict = verdictOf(d)
+  const v = VERDICT[verdict]
   const Icon = o.status === 'candidate' ? ShieldCheck : o.status === 'needs_info' ? CircleHelp : ShieldAlert
   const reason = rowReason(o.reason, o.by)
+  const fit = fitLabel(o)
+  const cite = decisionCitation(o)
   return (
     <Card className={cn('overflow-hidden', className)}>
-      <div className={cn('flex items-center gap-3 px-5 py-3', s.soft)}>
-        <Icon className={cn('size-5', s.text)} />
-        <div className={cn('font-semibold', s.text)}>{s.label}</div>
+      <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3', v.soft)}>
+        <Icon className={cn('size-5', v.text)} />
+        <div className={cn('font-semibold', v.text)}>{verdict === 'fits' || verdict === 'doubtful' ? `Candidata · ${v.label.toLowerCase()}` : v.label}</div>
         <div className="text-xs text-muted-foreground">{BY[o.by]}</div>
-        {o.confidence != null && o.by === 'model' && (
-          <Tooltip content="La confianza que declara el modelo. Un descarte solo es automático con una prueba comprobada por código o con confianza ≥ 90 %.">
-            <span className="ml-auto font-mono text-xs text-muted-foreground tabular">confianza {Math.round(o.confidence * 100)} %</span>
+        {fit && (
+          <Tooltip content={`El modelo declara una confianza del ${Math.round((o.confidence ?? 0) * 100)} %. Es su estimación, no una medida: Licita solo descarta con una prueba comprobada por código o con confianza ≥ 90 %, y ante la duda deja la licitación como candidata.`}>
+            <span className="ml-auto cursor-help rounded-full border border-border bg-card px-2 py-0.5 text-xs text-muted-foreground">{fit}</span>
           </Tooltip>
         )}
       </div>
       <div className="space-y-3 px-5 py-4">
+        {cite && <Quote c={cite} />}
         <p className="text-[15px] leading-relaxed">{reason}</p>
-        <Quote c={o.citation} />
+        {verdict === 'doubtful' && <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">{v.hint}.</p>}
         {o.status === 'needs_info' && (
           <p className="rounded-lg bg-question-soft px-3 py-2 text-sm text-question">
             Para decidir, Licita necesita saber: {o.needs_info.map((x) => KEY_LABEL[typeof x === 'string' ? x : x.key] ?? (typeof x === 'string' ? x : x.key)).join(', ')}. Respondedlo en Perfil.
@@ -399,33 +447,63 @@ function Solvency({ v }: { v: unknown }) {
 }
 
 export function FieldList({ d }: { d: TenderDetail }) {
-  const names = ORDER.filter((n) => n in d.fields)
+  const all = ORDER.filter((n) => n in d.fields)
+  const absent = all.filter((n) => d.fields[n].check === 'not_found' && !(n === 'submission_deadline' && d.deadline))
+  const names = all.filter((n) => !absent.includes(n))
   return (
     <dl className="divide-y divide-border">
       {names.map((name) => {
         const f = d.fields[name]
-        const missing = f.check === 'not_found'
+        const fromFeed = name === 'submission_deadline' && f.check === 'not_found' && d.deadline
+        const missing = f.check === 'not_found' && !fromFeed
         return (
           <div key={name} className="grid gap-1 py-3 sm:grid-cols-[180px_1fr] sm:gap-4">
             <dt className="text-sm text-muted-foreground">{FIELD_NAMES[name] ?? name}</dt>
             <dd className="min-w-0 text-sm">
               <div className={cn(missing && 'text-muted-foreground italic')}>
-                {missing ? 'No aparece en los pliegos' : name.endsWith('_solvency') ? <Solvency v={f.value} /> : show(f.value, name)}
+                {fromFeed ? `${dateTime(d.deadline)} · según la ficha de PLACSP` : missing ? 'No aparece en los pliegos' : name.endsWith('_solvency') ? <Solvency v={f.value} /> : show(f.value, name)}
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                {f.check !== 'verified' && !missing && <Badge className="bg-muted text-muted-foreground">{CHECK_LABEL[f.check] ?? f.check}</Badge>}
+                {f.check !== 'verified' && !missing && !fromFeed && <Badge className="bg-muted text-muted-foreground">{CHECK_LABEL[f.check] ?? f.check}</Badge>}
                 <CiteButton c={f.citation} />
               </div>
             </dd>
           </div>
         )
       })}
+      {absent.length > 0 && (
+        <div className="grid gap-1 py-3 sm:grid-cols-[180px_1fr] sm:gap-4">
+          <dt className="text-sm text-muted-foreground">No aparecen en los pliegos</dt>
+          <dd className="text-sm text-muted-foreground">{absent.map((n) => (FIELD_NAMES[n] ?? n).toLowerCase()).join(', ')}</dd>
+        </div>
+      )}
     </dl>
   )
 }
 
-export function Requirements({ items }: { items: Requirement[] }) {
-  if (!items.length) return <p className="text-sm text-muted-foreground">Las reglas decidieron antes de leer los requisitos.</p>
+function RequirementText({ r }: { r: Requirement }) {
+  const { text, figures } = explainRequirement(r)
+  return (
+    <div className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
+      <p>{text}</p>
+      {figures.length > 0 && (
+        <ul className="mt-1 space-y-0.5 text-xs tabular">
+          {figures.map((f) => (
+            <li key={f}>· {f}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+export function Requirements({ items, by }: { items: Requirement[]; by?: string }) {
+  if (!items.length)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {by === 'rules' ? 'Las reglas del perfil la descartaron antes de leer los pliegos.' : 'Los pliegos no exigen solvencia ni certificaciones que comprobar frente a vuestro perfil.'}
+      </p>
+    )
   return (
     <ul className="space-y-2">
       {items.map((r) => (
@@ -444,7 +522,7 @@ export function Requirements({ items }: { items: Requirement[] }) {
               <span className="text-xs font-normal text-muted-foreground">{r.verdict === 'pass' ? 'cumple' : r.verdict === 'fail' ? 'no cumple' : 'abierto'}</span>
               <CiteButton c={r.citation} />
             </div>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{humanize(r.reason)}</p>
+            <RequirementText r={r} />
           </div>
         </li>
       ))}
@@ -452,7 +530,6 @@ export function Requirements({ items }: { items: Requirement[] }) {
   )
 }
 
-const CHART = ['var(--primary)', 'var(--seal)', '#8b5cf6', '#f59e0b', '#ec4899', '#64748b']
 
 export function AwardChart({ d, height = 180 }: { d: TenderDetail; height?: number }) {
   const data = awardCriteria(d.fields.award_criteria?.value)
@@ -463,17 +540,30 @@ export function AwardChart({ d, height = 180 }: { d: TenderDetail; height?: numb
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ left: 0, right: 24, top: 4, bottom: 4 }}>
             <XAxis type="number" hide domain={[0, 'dataMax']} />
-            <YAxis type="category" dataKey="name" width={170} tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} tickFormatter={(v: string) => (v.length > 28 ? `${v.slice(0, 27)}…` : v)} axisLine={false} tickLine={false} />
+            <YAxis type="category" dataKey="name" hide />
             <RTooltip cursor={{ fill: 'var(--muted)' }} contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 12 }} formatter={(v) => [`${String(v)} puntos`, 'Peso']} />
             <Bar dataKey="weight" radius={[0, 6, 6, 0]} barSize={16} label={{ position: 'right', fontSize: 12, fill: 'var(--foreground)' }}>
-              {data.map((_, i) => (
-                <Cell key={i} fill={CHART[i % CHART.length]} />
+              {data.map((x, i) => (
+                <Cell key={i} fill={/precio|econ[oó]mic|oferta econ/i.test(x.name) ? 'var(--primary)' : 'var(--seal)'} />
               ))}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <CiteButton c={d.fields.award_criteria?.citation ?? null} />
+      <ul className="mt-2 space-y-1 text-[13px]">
+        {data.map((x) => (
+          <li key={x.name} className="flex gap-2">
+            <span className={cn('mt-1.5 size-2 shrink-0 rounded-sm', /precio|econ[oó]mic|oferta econ/i.test(x.name) ? 'bg-primary' : 'bg-seal')} />
+            <span className="flex-1">{x.name}</span>
+            <span className="font-medium tabular">{x.weight}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 flex items-center gap-3 text-[11px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-primary" /> precio</span>
+        <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-seal" /> otros criterios</span>
+        <CiteButton c={d.fields.award_criteria?.citation ?? null} />
+      </p>
     </div>
   )
 }
@@ -507,15 +597,13 @@ export function History({ d }: { d: TenderDetail }) {
         <li key={i} className="relative">
           <span className="absolute top-1.5 -left-[25px] size-2.5 rounded-full border-2 border-card bg-primary" />
           <div className="text-sm">{historyText(h)}</div>
-          <div className="text-xs text-muted-foreground">{dateTime(h.at)}</div>
+          <div className="text-xs text-muted-foreground">{eventTime(h.at)}</div>
         </li>
       ))}
       <li className="relative">
         <span className="absolute top-1.5 -left-[25px] size-2.5 rounded-full border-2 border-card bg-seal" />
         <div className="text-sm">Analizada por Licita · {STATUS[d.status].label.toLowerCase()}</div>
-        <div className="text-xs text-muted-foreground">
-          {d.calls.length} llamadas a modelos · {d.cost_usd.toLocaleString('es-ES', { maximumFractionDigits: 4 })} $
-        </div>
+        <div className="text-xs text-muted-foreground">Pliegos leídos y cada dato citado</div>
       </li>
     </ol>
   )

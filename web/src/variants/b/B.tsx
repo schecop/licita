@@ -9,10 +9,10 @@ import { ThemeToggle, UserMenu } from '@/components/chrome'
 import { Logo } from '@/components/Logo'
 import { useTenderWorkspace } from '@/components/pages'
 import { PdfViewer } from '@/components/PdfViewer'
-import { AwardChart, CitationContext, DecisionCard, DeadlinePill, FieldList, History, KeyFacts, Notes, ProsCons, Requirements, StatusBadge, TenderActions } from '@/components/tender'
+import { AwardChart, CitationContext, DecisionCard, DeadlinePill, FieldList, History, KeyFacts, Notes, ProsCons, Requirements, TenderActions, TrashedBanner, VerdictBadge } from '@/components/tender'
 import { Button, Card, Dialog, DialogContent, Empty, SectionTitle, Skeleton, cn } from '@/components/ui'
 import { api } from '@/lib/api'
-import { STAGE_LABEL, STATUS, date, daysUntil, greeting, moneyShort, rowReason } from '@/lib/format'
+import { STAGE_LABEL, VERDICT, date, daysUntil, greeting, moneyShort, rowReason, verdictOf } from '@/lib/format'
 import { getToday, invalidate, useLoad } from '@/lib/hooks'
 import type { Stage, TenderRow } from '@/lib/types'
 
@@ -92,14 +92,14 @@ function Kpi({ icon: Icon, label, value, hint, tone }: { icon: typeof Euro; labe
 }
 
 function BoardCard({ t }: { t: TenderRow }) {
-  const s = STATUS[t.status]
+  const v = VERDICT[verdictOf(t)]
   return (
     <motion.div layout layoutId={`card-${t.number}`}>
       <div draggable onDragStart={(e: DragEvent) => e.dataTransfer.setData('text/plain', t.number)}>
       <Link to={`${BASE}/t/${t.number}`} draggable={false} className="block rounded-xl border border-border bg-card p-3 shadow-card transition-shadow hover:shadow-pop">
         <div className="flex items-center gap-1.5">
-          <span className={cn('size-1.5 rounded-full', s.dot)} />
-          <span className={cn('text-[11px] font-medium', s.text)}>{s.short}</span>
+          <span className={cn('size-2 rounded-full', v.dot)} />
+          <span className={cn('text-[11px] font-medium', v.text)}>{v.label}</span>
           {t.stage === 'ganada' && <Trophy className="ml-auto size-3.5 text-candidate" />}
           {t.stage === 'perdida' && <XCircle className="ml-auto size-3.5 text-muted-foreground" />}
         </div>
@@ -109,14 +109,16 @@ function BoardCard({ t }: { t: TenderRow }) {
           <span className="text-sm font-semibold tabular">{moneyShort(t.budget_eur)}</span>
           <DeadlinePill deadline={t.deadline} />
         </div>
-        <div className="mt-2 flex gap-3 border-t border-border pt-2 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
-            <ThumbsUp className="size-3 text-candidate" /> {t.pros}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <ThumbsDown className="size-3 text-danger" /> {t.cons}
-          </span>
-        </div>
+        {t.pros + t.cons > 0 && (
+          <div className="mt-2 flex gap-3 border-t border-border pt-2 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <ThumbsUp className="size-3 text-candidate" /> {t.pros}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <ThumbsDown className="size-3 text-danger" /> {t.cons}
+            </span>
+          </div>
+        )}
       </Link>
       </div>
     </motion.div>
@@ -148,6 +150,7 @@ function DeadlineChart({ rows }: { rows: TenderRow[] }) {
 
 export function BoardB() {
   const { data, loading } = useLoad(api.tenders)
+  const { data: qs } = useLoad(api.questions)
   const [over, setOver] = useState<string | null>(null)
   const [result, setResult] = useState<string | null>(null)
   const [showDiscarded, setShowDiscarded] = useState(false)
@@ -184,7 +187,7 @@ export function BoardB() {
         <Kpi icon={Sparkles} label="Candidatas activas" value={String(live.filter((t) => t.status !== 'discarded').length)} hint="sin contar resueltas" tone="text-candidate" />
         <Kpi icon={Euro} label="Importe en juego" value={moneyShort(amount)} hint="presupuesto base, sin IVA" tone="text-primary" />
         <Kpi icon={CalendarClock} label="Cierran en 7 días" value={String(closing)} hint="no lleguéis tarde" tone="text-danger" />
-        <Kpi icon={CircleHelp} label="Preguntas para vosotros" value={String(rows.filter((t) => t.status === 'needs_info').length)} hint="Licita necesita un dato" tone="text-question" />
+        <Kpi icon={CircleHelp} label="Preguntas para vosotros" value={String(qs?.questions.length ?? 0)} hint="Licita necesita un dato" tone="text-question" />
       </div>
 
       {loading && !data ? (
@@ -355,7 +358,7 @@ export function DetailB() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge status={d.status} />
+              <VerdictBadge t={d} />
               <span className="font-mono text-xs text-muted-foreground">Exp. {d.number}</span>
               {d.url && (
                 <a href={d.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
@@ -368,7 +371,8 @@ export function DetailB() {
           </div>
           <TenderActions t={d} />
         </div>
-        {!d.trashed_at && <Stepper t={d} />}
+        <TrashedBanner t={d} />
+        {!d.trashed_at && d.status !== 'discarded' && <Stepper t={d} />}
         <KeyFacts d={d} />
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="space-y-6">
@@ -380,7 +384,7 @@ export function DetailB() {
             </Card>
             <Card className="p-5">
               <SectionTitle>Requisitos frente a vuestro perfil</SectionTitle>
-              <Requirements items={d.requirements} />
+              <Requirements items={d.requirements} by={d.decided_by} />
             </Card>
             <Card className="p-5">
               <SectionTitle>Lo que dicen los pliegos</SectionTitle>

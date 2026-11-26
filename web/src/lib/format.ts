@@ -1,4 +1,5 @@
-import type { Reason, Stage, Status } from './types'
+import { shifted } from './clock'
+import type { Citation, Con, Outcome, Reason, Requirement, Stage, Status, TenderRow } from './types'
 
 const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
 
@@ -32,6 +33,11 @@ export function dateTime(v: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? v : d.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
+/** An event time (search, history, trash), in the demo's calendar: see lib/clock. */
+export function eventTime(v: string | null | undefined): string {
+  return dateTime(shifted(v))
+}
+
 /** Whole days from `today` to `v` (negative when past). */
 export function daysUntil(v: string | null | undefined, today: Date = new Date()): number | null {
   if (!v) return null
@@ -52,8 +58,90 @@ export function daysLabel(days: number | null): string {
 
 export const STATUS: Record<Status, { label: string; short: string; tone: string; dot: string; soft: string; text: string }> = {
   candidate: { label: 'Candidata', short: 'Candidata', tone: 'candidate', dot: 'bg-candidate', soft: 'bg-candidate-soft', text: 'text-candidate' },
-  needs_info: { label: 'Pregunta para ti', short: 'Pregunta', tone: 'question', dot: 'bg-question', soft: 'bg-question-soft', text: 'text-question' },
+  needs_info: { label: 'Pregunta para vosotros', short: 'Pregunta', tone: 'question', dot: 'bg-question', soft: 'bg-question-soft', text: 'text-question' },
   discarded: { label: 'Descartada', short: 'Descartada', tone: 'discarded', dot: 'bg-discarded', soft: 'bg-discarded-soft', text: 'text-discarded' },
+}
+
+/** What the company sees, one step finer than the status: a candidate either fits (a go) or is
+ * kept only because a no-go was not proven (doubtful); a discard either rests on a proof checked
+ * by code (a rule, a requirement, a proven excluding requirement) or on the model's confidence. */
+export type Verdict = 'fits' | 'doubtful' | 'question' | 'proven' | 'discarded'
+
+export function verdictOf(t: Pick<TenderRow, 'status' | 'decision' | 'decided_by' | 'proven'>): Verdict {
+  if (t.status === 'needs_info') return 'question'
+  if (t.status === 'discarded') return t.proven || t.decided_by === 'rules' || t.decided_by === 'requirements' ? 'proven' : 'discarded'
+  return t.decision === 'go' ? 'fits' : 'doubtful'
+}
+
+export const VERDICT: Record<Verdict, { label: string; hint: string; dot: string; soft: string; text: string; ring?: string }> = {
+  fits: { label: 'Encaja', hint: 'Licita cree que podéis presentaros', dot: 'bg-candidate', soft: 'bg-candidate-soft', text: 'text-candidate' },
+  doubtful: {
+    label: 'Dudosa',
+    hint: 'Licita ve un motivo para no presentaros, pero sin prueba: no la descarta y os la deja revisar',
+    dot: 'bg-transparent ring-2 ring-inset ring-candidate',
+    soft: 'bg-muted',
+    text: 'text-foreground',
+  },
+  question: { label: 'Pregunta para vosotros', hint: 'Falta un dato de la empresa para decidir', dot: 'bg-question', soft: 'bg-question-soft', text: 'text-question' },
+  proven: { label: 'Descartada con prueba', hint: 'La cláusula y el dato que la contradice, comprobados por código', dot: 'bg-discarded', soft: 'bg-discarded-soft', text: 'text-discarded' },
+  discarded: { label: 'Descartada', hint: 'Descartada con la cláusula citada y confianza alta', dot: 'bg-discarded', soft: 'bg-discarded-soft', text: 'text-discarded' },
+}
+
+/** The citation a decision rests on: its own, or else the clause of its first proven con. */
+export function decisionCitation(o: Outcome): Citation | null {
+  return o.citation ?? (o.cons ?? []).find((c: Con) => c.proven && c.citation)?.citation ?? null
+}
+
+/** A candidate's fit in words, not a bare self-reported number. */
+export function fitLabel(o: Outcome): string | null {
+  if (o.by !== 'model' || o.status !== 'candidate' || o.confidence == null) return null
+  if (o.decision === 'go') return o.confidence >= 0.7 ? 'Encaje probable' : 'Encaje con dudas'
+  return 'Descarte sin prueba'
+}
+
+const eurNum = (s: string) => Number(s.replace(/,/g, '')).toLocaleString('es-ES')
+const KIND_ES: Record<string, string> = {
+  turnover: 'volumen de negocios',
+  insurance: 'seguro de responsabilidad civil',
+  net_worth: 'patrimonio neto',
+  'similar services': 'servicios similares',
+}
+
+/** A requirement check in Spanish, for the company: one sentence, plus the figures behind it.
+ * The code writes its reasons for the log (English, every alternative): this reads them. */
+export function explainRequirement(r: Requirement): { text: string; figures: string[] } {
+  const figures: string[] = []
+  const seen = new Set<string>()
+  for (const m of r.reason.matchAll(/(turnover|insurance|net_worth|similar services) €([\d,]+)[^:;]*?:\s*(?:company €([\d,]+)|amount met \(best year (\d{4}) €([\d,]+))/g)) {
+    const kind = KIND_ES[m[1]] ?? m[1]
+    const line = m[3]
+      ? `${kind}: piden ${eurNum(m[2])} €, tenéis ${eurNum(m[3])} €`
+      : `${kind}: piden ${eurNum(m[2])} €, vuestro mejor año (${m[4]}) suma ${eurNum(m[5])} €`
+    if (!seen.has(line)) {
+      seen.add(line)
+      figures.push(line)
+    }
+  }
+  if (/net_worth positive: company €([\d,]+)/.test(r.reason) && !figures.some((f) => f.startsWith('patrimonio'))) {
+    figures.push(`patrimonio neto positivo: tenéis ${eurNum(/net_worth positive: company €([\d,]+)/.exec(r.reason)![1])} €`)
+  }
+  const none = r.reason.includes('requires none')
+  if (r.name === 'economic_solvency' || r.name === 'technical_solvency') {
+    const what = r.name === 'economic_solvency' ? 'la solvencia económica' : 'la solvencia técnica'
+    if (none) return { text: `El pliego no exige ${what}.`, figures }
+    if (r.verdict === 'pass') return { text: `Cumplís ${what} que pide el pliego.`, figures }
+    if (r.verdict === 'fail') return { text: `No alcanzáis ${what} que exige el pliego.`, figures }
+    if (r.name === 'technical_solvency' && r.reason.includes('amount met'))
+      return { text: 'El importe de servicios similares está cubierto; queda por juzgar si vuestros proyectos son «similares» tal como los define el pliego.', figures }
+    return { text: `No se ha podido comprobar del todo ${what}: el pliego la pide de una forma que el código no mide (abierto).`, figures }
+  }
+  if (r.name.startsWith('certification ')) {
+    const cert = r.name.slice('certification '.length)
+    if (r.verdict === 'pass') return { text: `El pliego exige ${cert} y la tenéis.`, figures }
+    if (r.verdict === 'fail') return { text: `El pliego exige ${cert} y no consta que la tengáis.`, figures }
+    return { text: `El pliego pide ${cert}: no consta en vuestro perfil, así que queda abierto.`, figures }
+  }
+  return { text: humanize(r.reason), figures }
 }
 
 export const STAGES: { id: Stage; label: string; hint: string }[] = [
@@ -234,7 +322,11 @@ export function show(v: unknown, field?: string): string {
     if (field?.endsWith('_months')) return `${v.toLocaleString('es-ES')} meses`
     return Number.isInteger(v) ? v.toLocaleString('es-ES') : v.toLocaleString('es-ES', { maximumFractionDigits: 2 })
   }
-  if (typeof v === 'string') return field === 'submission_deadline' ? dateTime(v) : v
+  if (typeof v === 'string') {
+    if (field === 'submission_deadline') return dateTime(v)
+    if (field?.endsWith('_eur') && v.trim() !== '' && Number.isFinite(Number(v))) return money(v) // Decimals arrive as text
+    return v
+  }
   if (typeof v === 'boolean') return v ? 'sí' : 'no'
   if (Array.isArray(v)) {
     if (v.length === 0) return 'ninguno'

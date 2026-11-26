@@ -160,7 +160,7 @@ def test_stage_trash_and_restore(client: TestClient) -> None:
     client.patch(f"/api/tenders/{N}/state", json={"trashed": True})
     assert client.get("/api/tenders").json() == []
     [t] = client.get("/api/trash").json()
-    assert t["expires_at"] is not None
+    assert t["expires_at"] is not None and t["discard"] is None
     client.patch(f"/api/tenders/{N}/state", json={"trashed": False})
     assert client.get("/api/tenders").json()[0]["stage"] == "preparando"
     history = client.get(f"/api/tenders/{N}").json()["history"]
@@ -176,7 +176,8 @@ def test_discard_feedback_becomes_a_suggestion_the_company_accepts(client: TestC
         s["key"] == "services.lines"
         and "soporte informático presencial" in s["value"]["not_offered"]
     )
-    assert client.get("/api/trash").json()[0]["number"] == N
+    [trashed] = client.get("/api/trash").json()
+    assert trashed["discard"] == {"reason": "actividad", "text": "no hacemos presencial"}
     company = client.get("/api/company").json()
     assert [x["id"] for x in company["suggestions"]] == [s["id"]]
     before = next(k for k in company["keys"] if k["key"] == "services.lines")["fact"]
@@ -223,7 +224,10 @@ def test_the_search_job_runs_in_the_background_and_its_log_resumes(client: TestC
     assert "error" not in kinds, events[-1]["message"]
     assert kinds[0] == "start" and kinds[-1] == "done"
     assert "tender_done" in kinds and events[-1]["analysed"] == [N]
+    done = next(e for e in events if e["type"] == "tender_done")
+    assert (done["decision"], done["decided_by"], done["proven"]) == ("no_go", "model", False)
     assert any("1 pasan todas las reglas" in e["message"] for e in events)
+    assert not any("para ti" in e["message"] or "tu " in e["message"] for e in events)
 
     # a client that comes back reads only what it missed
     with client.stream("GET", f"/api/jobs/{job['id']}/events", headers={"Last-Event-ID": "3"}) as r:
@@ -251,3 +255,23 @@ def test_the_front_is_served_as_a_single_page_app(client: TestClient) -> None:
     assert client.get("/assets/app.js").text == "console.log(1)"
     assert client.get("/api/nope").status_code == 404
     assert "<title>Licita" in client.get("/..%2F..%2Flicita.db").text
+
+
+def test_only_questions_a_current_analysis_waits_on_are_listed(
+    client: TestClient, cfg: AppConfig, tmp_path: Path
+) -> None:
+    from licita.answers import load_taxonomy, open_question
+    from licita.knowledge import KnowledgeStore
+
+    ks = KnowledgeStore(cfg.placsp.db_path)
+    load_taxonomy(ks, Path("data/company/taxonomy.yaml"))
+    stale = open_question(ks, cfg.knowledge.company_id, "tech.stack", N)  # N asks for nothing now
+    waiting: dict[str, Any] = json.loads(json.dumps(ANALYSIS))
+    waiting["outcome"]["needs_info"] = [{"key": "delivery.onsite", "why": "x"}]
+    (tmp_path / "analyses" / "20999999.json").write_text(json.dumps(waiting), "utf-8")
+    live = open_question(ks, cfg.knowledge.company_id, "delivery.onsite", "20999999")
+    ks.close()
+    listed = client.get("/api/questions").json()["questions"]
+    assert [q["id"] for q in listed] == [live] and stale != live
+    assert listed[0]["tenders"] == ["20999999"] and listed[0]["known"] is False
+    assert [q["id"] for q in client.get("/api/company").json()["questions"]] == [live]

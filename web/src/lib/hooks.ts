@@ -72,13 +72,7 @@ export function useHotkeys(map: Record<string, (e: KeyboardEvent) => void>, enab
 }
 
 /** The demo's "today": pinned by the server (LICITA_TODAY) so deadlines read as on that day. */
-let today: Date | null = null
-export function setToday(d: string | null) {
-  today = d ? new Date(`${d}T09:00:00`) : null
-}
-export function getToday(): Date {
-  return today ?? new Date()
-}
+export { getToday, setToday } from './clock'
 
 export function storageGet(key: string): string | null {
   try {

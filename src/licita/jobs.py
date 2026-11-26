@@ -90,6 +90,13 @@ def ingest_recent(cfg: AppConfig, today: date, max_pages: int) -> FeedResult:
         store.close()
 
 
+def _short(text: str, limit: int = 90) -> str:
+    """Cut at a word, with an ellipsis: never half a word."""
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
 def _summary(node: str, e: dict[str, Any]) -> str:
     """One line per graph node, from its saved summary."""
     if node == "screen":
@@ -231,7 +238,7 @@ def search_steps(
     day is in the past, so the cached feed is the day's feed)."""
 
     async def steps(emit: Callable[..., None]) -> AsyncIterator[None]:
-        emit("start", "Empiezo la búsqueda de licitaciones para tu empresa", today=now.date())
+        emit("start", "Empiezo a buscar licitaciones para vuestra empresa", today=now.date())
         yield None
 
         emit("step", "Leyendo las novedades de la Plataforma de Contratación", step="feed")
@@ -254,7 +261,7 @@ def search_steps(
         yield None
 
         emit(
-            "step", "Filtrando con las reglas de tu perfil (CPV, presupuesto, plazo)", step="rules"
+            "step", "Filtrando con las reglas de vuestro perfil (CPV, importe, plazo)", step="rules"
         )
 
         def open_tenders() -> list[Tender]:  # in a thread: ~13k rows parsed from JSON
@@ -272,7 +279,7 @@ def search_steps(
         )
         emit(
             "log",
-            f"{len(screened):,} licitaciones abiertas → {it} de tu sector (CPV) → "
+            f"{len(screened):,} licitaciones abiertas → {it} de vuestro sector (CPV) → "
             f"{len(candidates)} pasan todas las reglas".replace(",", "."),
             open=len(screened),
             sector=it,
@@ -286,7 +293,7 @@ def search_steps(
         pending = [s for s, n in zip(candidates, numbers, strict=True) if n not in saved]
         emit(
             "step",
-            f"Analizando {len(saved)} candidatas con sus pliegos",
+            f"Leyendo los pliegos de {len(saved)} licitaciones que pasan vuestras reglas",
             step="analyse",
             total=len(saved),
         )
@@ -314,20 +321,23 @@ def search_steps(
                 number=n,
                 status=status,
                 title=a["title"],
+                decision=o.get("decision"),
+                decided_by=o.get("by"),
+                proven=any(c.get("proven") for c in o.get("cons") or []),
             )
             yield None
         for s in pending[:8]:
             emit(
                 "log",
-                f"Pliegos pendientes de descarga: {s.tender.title[:90]}",
+                f"Pliegos pendientes de descarga: {_short(s.tender.title)}",
                 number=s.tender.entry_id.rsplit("/", 1)[-1],
             )
         if len(pending) > 8:
-            emit("log", f"… y {len(pending) - 8} candidatas más con los pliegos pendientes")
+            emit("log", f"… y {len(pending) - 8} licitaciones más con los pliegos pendientes")
         emit("step_done", "Análisis terminado", step="analyse")
         emit(
             "done",
-            f"{counts['candidate']} candidatas, {counts['needs_info']} preguntas para ti y "
+            f"{counts['candidate']} candidatas, {counts['needs_info']} preguntas para vosotros y "
             f"{counts['discarded']} descartadas con su cláusula",
             counts=counts,
             analysed=saved,

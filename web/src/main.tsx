@@ -10,14 +10,20 @@ import { invalidate, setToday } from '@/lib/hooks'
 import { jobStore } from '@/lib/job'
 import Landing from '@/pages/Landing'
 import Login, { loggedIn } from '@/pages/Login'
-import { InboxA, PageA, ShellA } from '@/variants/a/A'
+import { InboxA, PageA, QuestionsA, ShellA } from '@/variants/a/A'
 import { BoardB, DetailB, ShellB } from '@/variants/b/B'
 import { DetailC, HomeC, PageC, ShellC } from '@/variants/c/C'
 import './index.css'
 
 function Root() {
   useEffect(() => {
-    api.health().then((h) => setToday(h.today), () => undefined)
+    api.health().then(
+      (h) => {
+        setToday(h.today)
+        invalidate() // re-render with the demo's clock
+      },
+      () => undefined,
+    )
     void jobStore.init()
     return jobStore.onDone((e) => {
       invalidate()
@@ -61,8 +67,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <InboxA /> },
           { path: 't/:n', element: <InboxA /> },
-          { path: 'preguntas', element: <InboxA only="needs_info" /> },
-          { path: 'preguntas/t/:n', element: <InboxA only="needs_info" /> },
+          { path: 'preguntas', element: <QuestionsA /> },
           { path: 'buscar', element: <PageA><SearchPage base="/a" /></PageA> },
           { path: 'papelera', element: <PageA><TrashPage base="/a" /></PageA> },
           { path: 'perfil', element: <PageA><ProfilePage /></PageA> },

@@ -7,7 +7,7 @@ import { ThemeToggle, UserMenu } from '@/components/chrome'
 import { Mark } from '@/components/Logo'
 import { useTenderWorkspace } from '@/components/pages'
 import { PdfViewer } from '@/components/PdfViewer'
-import { CitationContext, DecisionCard, DeadlinePill, FieldList, History, KeyFacts, Notes, ProsCons, Requirements, StatusBadge, TenderActions } from '@/components/tender'
+import { CitationContext, DecisionCard, DeadlinePill, FieldList, History, KeyFacts, Notes, ProsCons, Requirements, TenderActions, TrashedBanner, VerdictBadge } from '@/components/tender'
 import { Button, Card, SectionTitle, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip, cn } from '@/components/ui'
 import { api } from '@/lib/api'
 import { KEY_LABEL, daysUntil, greeting, moneyShort, rowReason } from '@/lib/format'
@@ -105,7 +105,7 @@ function TenderCardC({ t }: { t: TenderRow }) {
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={t.status} />
+            <VerdictBadge t={t} />
             <DeadlinePill deadline={t.deadline} />
           </div>
           <Link to={`${BASE}/t/${t.number}`} className="mt-2 block leading-snug font-semibold hover:text-primary">
@@ -159,6 +159,7 @@ function intent(text: string): string {
 export function HomeC() {
   const { data } = useLoad(api.tenders)
   const { data: company } = useLoad(api.company)
+  const open = company?.questions ?? []
   const nav = useNavigate()
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [text, setText] = useState('')
@@ -198,7 +199,7 @@ export function HomeC() {
         </>
       ))
     } else if (kind === 'questions') {
-      const qs = company?.questions.filter((q) => q.status === 'open' || q.status === 'followup') ?? []
+      const qs = open
       push('licita', (
         <>
           <p>{qs.length ? `Tengo ${qs.length} pregunta${qs.length === 1 ? '' : 's'} sobre vuestra empresa. Responderlas mejora las próximas decisiones:` : 'No tengo preguntas pendientes ahora mismo.'}</p>
@@ -244,9 +245,9 @@ export function HomeC() {
             {data ? (
               <>
                 Tenéis <strong className="text-candidate">{candidates.filter((t) => t.status === 'candidate').length} candidatas</strong>
-                {rows.some((t) => t.status === 'needs_info') && (
+                {open.length > 0 && (
                   <>
-                    , <strong className="text-question">{rows.filter((t) => t.status === 'needs_info').length} preguntas</strong>
+                    , <strong className="text-question">{open.length} pregunta{open.length === 1 ? '' : 's'} para vosotros</strong>
                   </>
                 )}{' '}
                 y <strong>{week.length}</strong> cierran esta semana. He descartado {rows.filter((t) => t.status === 'discarded').length} con su cláusula.
@@ -327,7 +328,7 @@ export function DetailC() {
               <Button variant="ghost" size="iconSm" onClick={() => nav(-1)} aria-label="Volver">
                 <ArrowLeft />
               </Button>
-              <StatusBadge status={d.status} />
+              <VerdictBadge t={d} />
               <div className="ml-auto">
                 <TenderActions t={d} compact />
               </div>
@@ -348,6 +349,7 @@ export function DetailC() {
                 )}
               </p>
             </div>
+            <TrashedBanner t={d} />
             <KeyFacts d={d} />
             <p className="flex items-center gap-2 rounded-lg bg-primary-soft px-3 py-2 text-xs text-primary">
               <Sparkles className="size-3.5" /> Pulsad cualquier cita y el pliego de la izquierda se abre en esa página, con la frase resaltada.
@@ -361,7 +363,7 @@ export function DetailC() {
                 <TabsTrigger value="equipo">Equipo</TabsTrigger>
               </TabsList>
               <TabsContent value="requisitos" className="pt-4">
-                <Requirements items={d.requirements} />
+                <Requirements items={d.requirements} by={d.decided_by} />
               </TabsContent>
               <TabsContent value="campos" className="pt-2">
                 <FieldList d={d} />

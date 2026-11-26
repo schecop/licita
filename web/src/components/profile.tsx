@@ -14,7 +14,7 @@ import { Badge, Button, Card, Dialog, DialogContent, Empty, Input, SectionTitle,
 const PROP_LABEL: Record<string, string> = {
   onsite_provinces: 'Provincias con servicio presencial',
   full_time_onsite: 'Acepta presencia diaria',
-  response_hours: 'Horas para estar en el sitio',
+  response_hours: 'Tiempo para estar en el sitio (horas)',
   offered: 'Prestáis',
   not_offered: 'No prestáis',
   languages_frameworks: 'Lenguajes y frameworks',
@@ -44,6 +44,8 @@ const PROP_LABEL: Record<string, string> = {
   name: 'Nombre',
   holders: 'Titulares',
 }
+
+const VALUE_ES: Record<string, string> = { public: 'pública', private: 'privada' }
 
 function Value({ k, v }: { k: string; v: unknown }) {
   if (v === null || v === undefined || v === '') return <span className="text-muted-foreground">—</span>
@@ -91,7 +93,7 @@ function Value({ k, v }: { k: string; v: unknown }) {
     )
   }
   if (typeof v === 'object') return <span className="text-xs text-muted-foreground">{JSON.stringify(v)}</span>
-  return <span>{String(v)}</span>
+  return <span>{VALUE_ES[String(v)] ?? String(v)}</span>
 }
 
 function FactValue({ value }: { value: Record<string, unknown> }) {
@@ -308,9 +310,19 @@ function QuestionCard({ q, live }: { q: Question; live: boolean }) {
         <CircleHelp className="size-4 text-question" />
         {KEY_LABEL[q.key] ?? q.key}
         <span className="text-xs font-normal text-muted-foreground">
-          · {q.tenders.length} licitación{q.tenders.length === 1 ? '' : 'es'} esperan
+          · {q.tenders.length === 1 ? 'una licitación espera' : `${q.tenders.length} licitaciones esperan`}
         </span>
       </div>
+      {q.known && <p className="mb-2 text-xs text-muted-foreground">Ya sabemos algo de este tema; para decidir, Licita necesita un detalle más.</p>}
+      <ul className="mb-3 space-y-1">
+        {q.tenders.map((n) => (
+          <li key={n}>
+            <Link to={`../t/${n}`} relative="path" className="line-clamp-1 text-xs text-primary hover:underline">
+              {q.titles?.[n] ?? n}
+            </Link>
+          </li>
+        ))}
+      </ul>
       <div className="space-y-2">
         {q.turns.map((t, i) => (
           <div key={i} className={cn('max-w-[90%] rounded-2xl px-3 py-2 text-sm', t.role === 'licita' ? 'bg-muted' : 'ml-auto bg-primary text-primary-foreground')}>
@@ -351,6 +363,8 @@ function QuestionCard({ q, live }: { q: Question; live: boolean }) {
     </Card>
   )
 }
+
+export { QuestionCard }
 
 export function ProfileChat({ c }: { c: Company }) {
   const open = c.questions.filter((q) => q.status === 'open' || q.status === 'followup')
@@ -451,7 +465,7 @@ export function ProfilePage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <section>
-          <SectionTitle>Lo que Licita sabe · {known.length} temas</SectionTitle>
+          <SectionTitle>Lo que Licita sabe · {known.length} de {c.keys.length} temas</SectionTitle>
           <div className="grid gap-3 md:grid-cols-2">
             {c.keys.map((k) => (
               <Card key={k.key} className="flex flex-col p-4">
