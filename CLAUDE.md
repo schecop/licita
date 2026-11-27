@@ -5,12 +5,12 @@ A public-tender scout for small companies. Every morning Licita reads the new te
 
 Part of a 4-PoC sprint ("NNN", November 2026): one week, one working product, one lead skill.
 
-- **Week:** 3 (16-24 Nov 2026, extended to Tue 24) · **Budget:** ~22h · **Type:** portfolio build (deployed, React front, full README, demo video, a measured number)
+- **Week:** 3 (16-24 Nov 2026, extended to Tue 24) · **Budget:** ~22h · **Type:** portfolio build (React front, full README, demo video, a measured number; the deployment cut on 27 Nov, ADR-0011)
 - **Lead skill:** multi-step agents (LangGraph) + RAG + MCP
-- **Core skills repeated here:** LangGraph (3rd pass), APIs (ATOM/XML + messy PDFs), real-time (SSE), evals (3rd), the coach (2nd pass, rewritten), observability (3rd), debugging, hybrid RAG (1st full), MCP (3rd), React/TS (1st), AWS deployment
-- **Must scope:** daily PLACSP ingestion; profile matching; LangGraph pipeline (screening → document download → hybrid retrieval → structured extraction → requirement check → go/no-go) with progress streamed over SSE; extraction evals on ~20 hand-labelled tenders; a cascade with a measured threshold and three outcomes for the company (discarded / candidate / a question to the company; nobody reviews by hand, decided 24 Nov); the coach's 2nd pass on the extraction prompt; Langfuse; React + TypeScript front; MCP server; deployed on AWS
+- **Core skills repeated here:** LangGraph (3rd pass), APIs (ATOM/XML + messy PDFs), real-time (SSE), evals (3rd), the coach (2nd pass, rewritten), observability (3rd), debugging, hybrid RAG (1st full), MCP (3rd), React/TS (1st), ~~AWS deployment~~ (cut, ADR-0011)
+- **Must scope:** daily PLACSP ingestion; profile matching; LangGraph pipeline (screening → document download → hybrid retrieval → structured extraction → requirement check → go/no-go) with progress streamed over SSE; extraction evals on ~20 hand-labelled tenders; a cascade with a measured threshold and three outcomes for the company (discarded / candidate / a question to the company; nobody reviews by hand, decided 24 Nov); the coach's 2nd pass on the extraction prompt; Langfuse; React + TypeScript front; MCP server; ~~deployed on AWS~~ (cut on 27 Nov for time, ADR-0011: runs locally, the video is the demo)
 - **Stretch:** multi-client mode (a tender consultancy); email digest
-- **Done when:** a public URL shows the day's real tenders with a cited go/no-go; the README shows extraction accuracy, the gate (no labelled go discarded) and the outcome accuracy at the chosen threshold, with the candidates that were no-gos and the coach's gain on the held-out half; and there is a 2-minute demo video.
+- **Done when:** ~~a public URL shows the day's real tenders with a cited go/no-go~~ (dropped with the deployment, ADR-0011); the README shows extraction accuracy, the gate (no labelled go discarded) and the outcome accuracy at the chosen threshold, with the candidates that were no-gos and the coach's gain on the held-out half; and there is a 2-minute demo video.
 
 Key files: `FAILURES.md` (real failures and fixes), `docs/model-research.md` (model choice), `docs/adr/` (lasting decisions), `config/example.yaml` (tunables and the model per role), `data/company/profile.yaml` (the fictional company).
 

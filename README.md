@@ -4,7 +4,7 @@
 
 ![A tender discarded with its proof: the clause requiring on-site work in Madrid, quoted on the left, and highlighted on page 20 of the original technical pliego on the right](docs/img/discard-with-proof.png)
 
-<sub>A tender discarded with its proof: the quoted clause, highlighted in the original document. Live URL and 2-minute video coming.</sub>
+<sub>A tender discarded with its proof: the quoted clause, highlighted in the original document. 2-minute video coming.</sub>
 
 - **Screens Spain's public procurement feed** (~3,000 updates a day) down to the **~17 tenders a day** worth reading in full, then reads their documents and decides each one.
 - **85% of tenders routed correctly**, up from 45% after a root-cause review of every error; **no winnable tender discarded** in the labelled set.
@@ -127,6 +127,7 @@ What building it taught:
 - **Pliegos downloaded by hand:** PLACSP rejects scripted document downloads; the feed is read by script.
 - **No OCR:** scanned annexes are flagged, not read.
 - **A proof is as good as the profile:** "the company has no audit profile" assumes its list of profiles is complete.
+- **Not deployed:** it runs locally (below), on the tenders of 21 Nov 2026; the daily ingestion is a command, not a scheduled job. Cut for time ([ADR-0011](docs/adr/0011-deployment-cut.md)); the next step designed is a static demo of the saved data.
 
 ## Run it
 
