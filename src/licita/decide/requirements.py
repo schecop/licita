@@ -220,8 +220,16 @@ _WEAK = {
 # a line that asks for something, preferred over one that only mentions the certification
 _ASKS = re.compile(r"certific|acredit|posesion|exig|dispon|deber|requisit")
 QUOTE_MAX = 400
-# an upper-level bullet, the en dash included (Word writes it as a bullet)
-_BULLET = re.compile(r"[▪■•●·◦➢►✓–\-]\s")  # noqa: RUF001
+# list markers as pymupdf reads Word's: an upper-level bullet, and the second level, where Word
+# writes a lowercase "o" (read as "or", it turns a cumulative list into alternatives: 27 Nov)
+_BULLET = re.compile(r"[▪■•●·➢►✓]\s+")
+_SUB = re.compile(r"(?:o\s+(?=[A-ZÁÉÍÓÚÑ0-9])|[◦–\-]\s+)")  # noqa: RUF001
+
+
+def _unmarked(piece: str) -> str:
+    """The piece without its list marker (still verbatim: a suffix of it)."""
+    m = _BULLET.match(piece) or _SUB.match(piece)
+    return piece[m.end() :] if m else piece
 
 
 def _names(piece: str, cert: str) -> bool:
@@ -235,6 +243,12 @@ def _names(piece: str, cert: str) -> bool:
     words = [w for w in re.findall(r"[a-z0-9]+", fold(cert)) if len(w) >= 3 and w not in _WEAK]
     found = sum(bool(re.search(rf"\b{re.escape(w)}\b", f)) for w in words)
     return bool(words) and found >= max(min(2, len(words)), (len(words) + 1) // 2)
+
+
+def names_certification(quote: str, cert: str) -> bool:
+    """Does this quote name this certification? The check a served citation must pass
+    (`licita.mcp_server`, `scripts/requirements_replay.py`)."""
+    return _names(quote, cert)
 
 
 def _pieces(text: str) -> list[str]:
@@ -269,15 +283,18 @@ def cert_citation(
         return None
     asks = [i for i in naming if _ASKS.search(fold(pieces[i]))]
     i = (asks or naming)[0]  # in reading order: the first line that asks for it
-    quote = pieces[i]
-    if not asks:  # a bare list item ("o  ISO 45001."): the line that asks for the list, then it
+    quote = _unmarked(pieces[i])
+    # a list item: quoted under the line that asks for the list, so a reader sees the list is
+    # required as a whole ("disponen de las siguientes certificaciones … Certificación de que el
+    # SOC …"), and no marker is left to read as "or". A bare item ("ISO 45001.") needs it too.
+    if not asks or re.match(r"o\s", pieces[i]):  # "o": the marker that reads as "or"
         before = [pieces[j] for j in range(i - 1, max(i - 10, -1), -1)]
-        asking = [p for p in before if _ASKS.search(fold(p))]
+        asking = [p for p in before if _ASKS.search(fold(p)) and not _SUB.match(p)]
         # the list's own heading is the nearest upper-level bullet ("▪ Certificaciones en
         # vigor ..."), not a later remark in the same paragraph
         lead = next((p for p in asking if _BULLET.match(p)), asking[0] if asking else None)
         if lead is not None:
-            quote = f"{_cut(lead)} … {quote}"
+            quote = f"{_cut(_unmarked(lead))} … {quote}"
     page = chunk.page_of(quote) if chunk is not None else field.page
     return Citation(field.chunk_id, field.doc, page, quote)
 

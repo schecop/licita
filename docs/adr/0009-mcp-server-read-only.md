@@ -32,6 +32,20 @@ spreadsheets). Licita's job is to hand it data it can trust, with the citations.
 - **`company_id` is a parameter now**, defaulting to the configured company, and any other value
   is an error that names multi-client as the next step: then only the data layer changes.
 
+- **Written for a consumer, not the developer (27 Nov).** The first real question through the
+  server came from a Claude Code session inside this repo: it read the raw analysis, saw a
+  requirement citation that disagreed with the decision's, and offered to log a bug (it was one:
+  FAILURES.md, 26 Nov). A consultant in claude.ai would not get that tone (no CLAUDE.md), but
+  would get the same contradictory data. So:
+  - **nothing leaves the server unchecked:** a certification's quote must name it (the same
+    check as the replay), else "sin cláusula verificada", and a "no cumple" without its clause is
+    served "por valorar"; a field whose quote did not check is "no encontrado", never a value;
+  - **plain words:** each decision and reason carries its `basis` (rules or a proof checked by
+    code, or the model's judgement); verdicts as cumple / no cumple / por valorar; no chunk ids,
+    check codes, node names or costs. `LICITA_MCP_DEBUG=1` adds them under `debug`;
+  - **honest instructions:** say "unverified" plainly, never guess, never speculate about how
+    Licita works inside. Hiding a doubt is not the aim: not producing one code could have caught is.
+
 ## Alternatives considered
 - **A chat on the web:** the same tools behind our own agent loop; the model on our budget, and
   more to build. The tools are plain functions, so it can come later on top of them.

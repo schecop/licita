@@ -54,7 +54,9 @@ def _analysis(n: str, **outcome: Any) -> dict[str, Any]:
                 "value": 121686.73,
                 "check": "verified",
                 "citation": {"chunk": "PCAP:p5:1", "page": 5, "quote": "121.686,73 € + IVA"},
-            }
+            },
+            "classification": {"value": None, "check": "not_found", "citation": None},
+            "duration_months": {"value": 99, "check": "bad_quote", "citation": None},
         },
         "requirements": [
             {
@@ -62,7 +64,27 @@ def _analysis(n: str, **outcome: Any) -> dict[str, Any]:
                 "verdict": "pass",
                 "reason": "turnover",
                 "citation": {"chunk": "PCAP:b2", "page": 7, "quote": "al menos 219.036,11 €"},
-            }
+            },
+            {  # the 26 Nov failure, as saved before the fix: another certification's clause
+                "name": "certification ISO 45001",
+                "verdict": "fail",
+                "reason": "requires ISO 45001: not held",
+                "citation": {
+                    "chunk": "PCAP:b1",
+                    "page": 5,
+                    "quote": "Esquema Nacional de Seguridad",
+                },
+            },
+            {
+                "name": "certification ENS categoría MEDIA",
+                "verdict": "pass",
+                "reason": "company is ENS medio",
+                "citation": {
+                    "chunk": "PCAP:b1",
+                    "page": 5,
+                    "quote": "Esquema Nacional de Seguridad",
+                },
+            },
         ],
         "calls": [{"role": "decision", "usd": "0.0022"}, {"role": "extraction", "usd": "0.0084"}],
     }
@@ -147,7 +169,9 @@ def test_list_tenders_gives_the_three_outcomes_and_filters_by_one(lic: Licita) -
     assert out["by_outcome"] == {"discarded": 1, "candidate": 1, "question": 1}
     by = {r["tender"]: r for r in out["tenders"]}
     assert by[QUESTION]["needs_from_company"] == ["staff.profiles"]
-    assert by[DISCARDED]["proven"] and by[DISCARDED]["budget_eur"] == 121686.73
+    assert by[DISCARDED]["budget_eur"] == 121686.73
+    assert "prueba comprobada por código" in by[DISCARDED]["basis"]
+    assert "sin prueba" in by[CANDIDATE]["basis"]  # a model go: its judgement, said as such
 
     err, only = call(lic, "list_tenders", {"outcome": "candidate"})
     assert [r["tender"] for r in only["tenders"]] == [CANDIDATE]
@@ -157,20 +181,54 @@ def test_get_tender_hands_over_every_citation_as_document_page_quote(lic: Licita
     err, out = call(lic, "get_tender", {"tender": DISCARDED})
     assert not err
     d = out["decision"]
-    assert d["verdict"] == "no_go" and d["proven"]
+    assert d["verdict"] == "no_go" and "comprobada por código" in d["basis"]
     assert d["citation"] == {
         "document": "PCAP",
         "page": 8,
         "quote": "integrado en la Red Nacional de SOC",
     }
     against = d["against"][0]
-    assert against["proven"] and against["company_fact"] == "finance.solvency"
+    assert "comprobado por código" in against["basis"]
+    assert against["company_fact"] == "finance.solvency"
     assert against["citation"]["document"] == "PCAP"
     assert out["fields"]["budget_eur"]["citation"]["page"] == 5
-    assert out["requirements"][0]["citation"]["quote"] == "al menos 219.036,11 €"
+    req = {r["requirement"]: r for r in out["requirements"]}
+    assert req["economic solvency"]["result"] == "cumple"
+    assert req["economic solvency"]["citation"]["quote"] == "al menos 219.036,11 €"
+    assert out["notice_rules"] == {"cpv": "cumple", "region": "no se puede saber por el anuncio"}
     assert "finance.solvency" in out["company_facts_used"]  # the fact the proof contradicts
     assert out["pliegos"] == ["PPT.pdf"]
-    assert out["analysis_cost_usd"] == pytest.approx(0.0106)
+
+
+def test_a_citation_that_does_not_name_its_certification_is_never_served(lic: Licita) -> None:
+    # saved as before the 26 Nov fix: ISO 45001 "cited" with the ENS clause
+    _, out = call(lic, "get_tender", {"tender": DISCARDED})
+    req = {r["requirement"]: r for r in out["requirements"]}
+    assert req["ISO 45001"]["citation"] == "sin cláusula verificada"
+    assert req["ISO 45001"]["result"] == "por valorar"  # never "no cumple" without its clause
+    assert req["ENS categoría MEDIA"]["citation"]["quote"] == "Esquema Nacional de Seguridad"
+
+
+def test_a_field_whose_quote_did_not_check_is_not_served_as_a_value(lic: Licita) -> None:
+    _, out = call(lic, "get_tender", {"tender": DISCARDED})
+    assert out["fields"]["duration_months"] == {
+        "value": None,
+        "citation": "no encontrado en los pliegos",
+    }  # 99 was read, but its quote was not in the pliego
+    assert out["fields"]["classification"]["value"] is None
+
+
+def test_the_consumer_sees_no_internals_and_the_operator_does(lic: Licita) -> None:
+    err, out = call(lic, "get_tender", {"tender": DISCARDED})
+    assert not err
+    text = json.dumps(out, ensure_ascii=False)
+    for internal in ('"chunk"', "PCAP:b2", '"check"', "decided_by", "usd", '"debug"', "proven"):
+        assert internal not in text, internal
+    lic.debug = True
+    _, dbg = call(lic, "get_tender", {"tender": DISCARDED})
+    assert dbg["debug"]["decided_by"] == "model" and dbg["debug"]["citations_dropped"] == 1
+    assert dbg["debug"]["analysis_cost_usd"] == pytest.approx(0.0106)
+    assert dbg["debug"]["field_checks"]["duration_months"] == "bad_quote"
 
 
 def test_a_wrong_tender_or_company_is_an_error_the_model_can_correct(lic: Licita) -> None:
@@ -189,8 +247,11 @@ def test_search_pliego_returns_passages_with_document_and_page(lic: Licita) -> N
     assert not err
     top = out["passages"][0]
     assert top["document"] == "PPT" and top["pages"] == [2]
-    assert "ISO 27001" in top["text"] and "bm25" in top["found_by"]
-    assert out["cost_usd"] == 0 and not (lic.ledger.exists())  # the hashing embedder is free
+    assert "ISO 27001" in top["text"] and "debug" not in out
+    assert not lic.ledger.exists()  # the hashing embedder is free: nothing on the ledger
+    lic.debug = True
+    err, dbg = call(lic, "search_pliego", {"tender": DISCARDED, "query": "ISO 27001", "k": 2})
+    assert "bm25" in dbg["debug"]["found_by"][0] and dbg["debug"]["cost_usd"] == 0
 
 
 def test_search_is_refused_past_the_budget_cap(lic: Licita) -> None:

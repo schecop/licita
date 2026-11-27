@@ -17,12 +17,25 @@ this side: the client reasons, Licita hands it data with its citations. Three to
 `company_id` is a parameter of the tools that depend on the company, defaulting to the
 configured one: multi-client (several companies on the same pliegos) is the project's next
 step, and then only the data layer below changes, not this interface.
+
+Written for a consumer (a consultant in Claude), not for the developer (27 Nov), after a
+session that read the raw analysis noticed a citation that disagreed and offered to log a bug:
+- nothing leaves the server that code has not checked: a certification's quote must name that
+  certification (`_served`), else the requirement is served "sin cláusula verificada", and a
+  "no cumple" without its clause is "por valorar"; a field whose quote did not check is "no
+  encontrado", never a value;
+- plain words instead of internals: each decision and reason says how it is backed (`basis`:
+  rules or a proof checked by code, or the model's judgement); no chunk ids, check codes, node
+  names or costs. `LICITA_MCP_DEBUG=1` adds them under "debug", for the operator;
+- the instructions ask the client to say "unverified" plainly, never to guess or to speculate
+  about how Licita works inside. Hiding a doubt would be worse: the citations are the trust.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -35,6 +48,7 @@ from mcp_types import ToolAnnotations
 from licita import budget
 from licita.answers import open_knowledge
 from licita.config import AppConfig, load_config
+from licita.decide.requirements import names_certification
 from licita.documents.chunk import Chunk, chunk_pages
 from licita.documents.pdf import read_pdf
 from licita.env import MissingSecretError
@@ -59,9 +73,23 @@ INSTRUCTIONS = """\
 Licita reads Spain's public tenders (PLACSP) every morning, reads their documents (pliegos) and
 decides go / no-go for a company, citing the exact clause. Every outcome is one of: discarded
 (a cited no-go), candidate (any go, or a no-go without proof), question (Licita needs a fact
-from the company). When you answer, quote the citations as given (document, page, quoted text):
-they are what makes the decision trustworthy. Never present a candidate as a sure win, nor a
-discarded tender as a sure loss without its cited reason. The data is in Spanish."""
+from the company).
+
+How to answer:
+- Quote the citations as given (document, page, quoted text): they are what makes the decision
+  trustworthy. Lead with the citations that support the decision.
+- Each finding says how it is backed (`basis`): checked by code against the pliego and the
+  company's data, or the model's judgement. Say which, in plain words; a judgement is not a
+  fact.
+- Some items say "unverified" (no clause that code could check). Say so plainly ("el pliego no
+  lo deja claro" / "esto no está verificado"); never fill the gap with a guess, and do not
+  speculate about how Licita works inside.
+- Never present a candidate as a sure win, nor a discarded tender as a sure loss without its
+  cited reason. The data is in Spanish; answer in the user's language."""
+
+UNVERIFIED = "sin cláusula verificada"
+VERDICTS = {"pass": "cumple", "fail": "no cumple", "open": "por valorar"}
+RULES = {"pass": "cumple", "fail": "no cumple", "open": "no se puede saber por el anuncio"}
 
 
 class ToolInputError(ToolError):
@@ -77,6 +105,9 @@ class Licita:
     embedder: Embedder | None = None  # None: built from `llm.embeddings` on the first search
     reranker: Reranker | None = None
     rerank: bool = True  # False: no reranker even if configured (tests)
+    # the operator's view: adds the internals (chunk ids, field checks, which node decided,
+    # the analysis cost) under "debug"; a consumer never needs them (LICITA_MCP_DEBUG=1)
+    debug: bool = False
     ledger: Path = budget.LEDGER
     calls: list[Call] = field(default_factory=list)
     _indexes: dict[str, HybridIndex] = field(default_factory=dict)
@@ -134,6 +165,35 @@ class Licita:
         return out
 
     @staticmethod
+    def _served(name: str, c: dict[str, Any] | None) -> dict[str, Any] | None:
+        """A requirement's citation, checked before it leaves the server: a certification's
+        quote must name that certification (the 26 Nov failure: every certification carried the
+        first one's clause). One that does not is dropped, never served wrong."""
+        cite = Licita._cite(c)
+        if cite is None or not name.startswith("certification "):
+            return cite
+        if names_certification(str(cite["quote"] or ""), name.removeprefix("certification ")):
+            return cite
+        return None
+
+    @staticmethod
+    def _basis(o: dict[str, Any]) -> str:
+        """How the decision is backed, in plain words."""
+        by = o.get("by")
+        if by == "rules":
+            return "reglas del anuncio (CPV, importe, plazo, zona), comprobadas por código"
+        if by == "requirements":
+            return "requisito del pliego que la empresa no cumple, comprobado por código"
+        if by == "model" and o.get("proven"):
+            return (
+                "valoración del modelo, con una prueba comprobada por código (la cláusula y el "
+                "dato de la empresa que la contradice)"
+            )
+        if by == "model":
+            return f"valoración del modelo (confianza {o.get('confidence')}), sin prueba comprobada"
+        return "sin decisión: faltan datos para decidir"
+
+    @staticmethod
     def _status(o: dict[str, Any]) -> Outcome:
         if o.get("needs_info") and o.get("status") != "discarded":
             return "question"
@@ -168,8 +228,7 @@ class Licita:
                         "title": a["title"],
                         "outcome": status,
                         "decision": o.get("decision"),
-                        "decided_by": o.get("by"),
-                        "proven": bool(o.get("proven")),
+                        "basis": self._basis(o),
                         "reason": o.get("reason", ""),
                         "needs_from_company": [
                             x["key"] if isinstance(x, dict) else x
@@ -200,23 +259,59 @@ class Licita:
             for k in sorted(x for x in keys if x):
                 f = ks.fact(company, k)
                 if f is not None:
-                    facts[k] = {"value": f.value, "status": f.status, "source": f.source}
+                    facts[k] = {"value": f.value, "complete": f.status == "complete"}
         finally:
             ks.close()
 
-        def reason(r: Any) -> dict[str, Any]:
+        def against(r: Any) -> dict[str, Any]:
             if isinstance(r, str):
-                return {"reason": r}
+                return {"reason": r, "basis": "valoración del modelo", "citation": UNVERIFIED}
+            proven = bool(r.get("proven"))
             return {
                 "reason": r.get("reason"),
-                "kind": r.get("kind"),
-                "proven": r.get("proven", False),
+                "basis": (
+                    "comprobado por código: la cláusula y el dato de la empresa"
+                    if proven
+                    else "valoración del modelo"
+                ),
+                "citation": self._cite(r.get("citation")) or UNVERIFIED,
                 "company_fact": r.get("fact_key"),
-                "citation": self._cite(r.get("citation")),
             }
 
+        requirements, dropped = [], 0
+        for r in a.get("requirements") or []:
+            name = str(r.get("name"))
+            cite = self._served(name, r.get("citation"))
+            dropped += cite is None and r.get("citation") is not None
+            verdict = r.get("verdict")
+            if verdict == "fail" and cite is None:  # never a "no cumple" without its clause
+                verdict = "open"
+            requirements.append(
+                {
+                    "requirement": name.removeprefix("certification ").replace("_", " "),
+                    "result": VERDICTS.get(str(verdict), str(verdict)),
+                    "detail": r.get("reason"),
+                    "citation": cite or UNVERIFIED,
+                }
+            )
+
+        fields: dict[str, Any] = {}
+        for k, v in (a.get("fields") or {}).items():
+            if v.get("check") == "verified":
+                fields[k] = {"value": v.get("value"), "citation": self._cite(v.get("citation"))}
+            elif v.get("check") == "explicit_none":
+                fields[k] = {
+                    "value": "el pliego dice que no se exige",
+                    "citation": self._cite(v.get("citation")),
+                }
+            else:  # not found, or a quote that did not check: nothing is served as a fact
+                fields[k] = {"value": None, "citation": "no encontrado en los pliegos"}
+
+        rules = next(
+            (e.get("rules") for e in a.get("events", []) if e.get("node") == "screen"), None
+        )
         docs = self._pliegos(n)
-        return {
+        out: dict[str, Any] = {
             "tender": n,
             "title": a["title"],
             "company_id": company,
@@ -224,41 +319,40 @@ class Licita:
             "outcome": self._status(o),
             "decision": {
                 "verdict": o.get("decision"),
-                "decided_by": o.get("by"),
-                "confidence": o.get("confidence"),
-                "proven": bool(o.get("proven")),
+                "basis": self._basis(o),
                 "reason": o.get("reason"),
-                "citation": self._cite(o.get("citation")),
-                "for": [reason(r) for r in o.get("pros") or []],
-                "against": [reason(r) for r in o.get("cons") or []],
-                "needs_from_company": o.get("needs_info") or [],
+                "citation": self._cite(o.get("citation")) or UNVERIFIED,
+                "for": [r if isinstance(r, str) else r.get("reason") for r in o.get("pros") or []],
+                "against": [against(r) for r in o.get("cons") or []],
+                "needs_from_company": [
+                    {"topic": x.get("key"), "why": x.get("why")}
+                    if isinstance(x, dict)
+                    else {"topic": x}
+                    for x in o.get("needs_info") or []
+                ],
             },
-            "rules": next(
-                (e.get("rules") for e in a.get("events", []) if e.get("node") == "screen"), None
-            ),
-            "requirements": [
-                {
-                    "name": r.get("name"),
-                    "verdict": r.get("verdict"),
-                    "reason": r.get("reason"),
-                    "citation": self._cite(r.get("citation")),
-                }
-                for r in a.get("requirements") or []
-            ],
-            "fields": {
-                k: {
-                    "value": v.get("value"),
-                    "check": v.get("check"),
-                    "citation": self._cite(v.get("citation")),
-                }
-                for k, v in (a.get("fields") or {}).items()
+            "notice_rules": {
+                k: RULES.get(str(v), str(v)) for k, v in (rules or {}).items() if k != "status"
             },
+            "requirements": requirements,
+            "fields": fields,
             "company_facts_used": facts,
             "pliegos": sorted(p.name for p in docs.glob("*.pdf")) if docs.is_dir() else [],
-            "analysis_cost_usd": round(
-                sum(float(c.get("usd") or 0) for c in a.get("calls", [])), 5
-            ),
         }
+        if self.debug:
+            out["debug"] = {
+                "decided_by": o.get("by"),
+                "route": o.get("route"),
+                "confidence": o.get("confidence"),
+                "raw_citation": o.get("citation"),
+                "field_checks": {k: v.get("check") for k, v in (a.get("fields") or {}).items()},
+                "requirements_raw": a.get("requirements"),
+                "citations_dropped": dropped,
+                "analysis_cost_usd": round(
+                    sum(float(c.get("usd") or 0) for c in a.get("calls", [])), 5
+                ),
+            }
+        return out
 
     async def _index(self, number: str) -> HybridIndex:
         if number in self._indexes:
@@ -305,7 +399,7 @@ class Licita:
             order = await reranker.rerank(query, [h.chunk.indexed for h in pool])
             hits = [pool[j] for j in order[:k]]
         spent = budget.record(self.calls[first:], run_id=f"mcp-search-{n}", ledger=self.ledger)
-        return {
+        out: dict[str, Any] = {
             "tender": n,
             "query": query,
             "passages": [
@@ -314,18 +408,29 @@ class Licita:
                     "pages": list(h.chunk.pages),
                     "section": h.chunk.section,
                     "text": h.chunk.text,
-                    "found_by": [
-                        name
-                        for name, rank in (("bm25", h.bm25_rank), ("embedding", h.dense_rank))
-                        if rank is not None and rank <= self.cfg.analysis.rerank_candidates
-                    ],
                 }
                 for h in hits
             ],
-            "reranked": reranker is not None,
-            "cost_usd": float(spent),
-            "note": "Passages as written in the pliego; cite document and page when answering.",
+            "note": (
+                "Passages as written in the pliego, the most relevant first; not a decision. "
+                "Cite document and page; if none answers the question, say the pliegos do not "
+                "seem to say it."
+            ),
         }
+        if self.debug:
+            out["debug"] = {
+                "found_by": [
+                    [
+                        name
+                        for name, rank in (("bm25", h.bm25_rank), ("embedding", h.dense_rank))
+                        if rank is not None and rank <= self.cfg.analysis.rerank_candidates
+                    ]
+                    for h in hits
+                ],
+                "reranked": reranker is not None,
+                "cost_usd": float(spent),
+            }
+        return out
 
 
 def build_server(lic: Licita) -> MCPServer:
@@ -354,13 +459,13 @@ def build_server(lic: Licita) -> MCPServer:
         annotations=read_only,
         description=(
             "Everything Licita decided about one tender (its PLACSP number, e.g. '20958050'): "
-            "the go / no-go with its reasons for and against, each with its citation "
-            "(document, page, quoted text) and, for a no-go, whether it is proven (the clause "
-            "and the contradicting company fact both checked by code); the deterministic rule "
-            "results; the requirement checks against the company; the fields extracted from "
-            "the pliegos (budget, deadline, solvency, award criteria...) with their citations; "
-            "and the company facts the decision used. Use it to explain why a tender is or is "
-            "not a fit."
+            "the go / no-go with its reasons against and for, each with its citation "
+            "(document, page, quoted text) and its basis (checked by code, or the model's "
+            "judgement); the notice rules; the requirement checks against the company (cumple / "
+            "no cumple / por valorar); the fields read from the pliegos (budget, deadline, "
+            "solvency, award criteria...) with their citations; and the company facts the "
+            "decision used. Anything marked 'sin cláusula verificada' or 'no encontrado' is not "
+            "established: say so. Use it to explain why a tender is or is not a fit."
         ),
     )
     def get_tender(tender: str, company_id: str | None = None) -> dict[str, Any]:
@@ -390,4 +495,5 @@ def main(cfg: AppConfig | None = None) -> None:
     from licita.env import load_env
 
     load_env()
-    build_server(Licita(cfg or load_config())).run("stdio")
+    debug = os.environ.get("LICITA_MCP_DEBUG") == "1"
+    build_server(Licita(cfg or load_config(), debug=debug)).run("stdio")

@@ -57,11 +57,35 @@ def test_a_list_item_is_quoted_under_the_bullet_that_asks_for_the_list() -> None
     reqs = _reqs(CERTS)
     q45001 = reqs["ISO 45001"].citation.quote  # type: ignore[attr-defined]
     assert reqs["ISO 45001"].verdict == "fail"  # type: ignore[attr-defined]
-    assert q45001.startswith("▪   Certificaciones en vigor") and q45001.endswith("ISO 45001.")
+    assert q45001.startswith("Certificaciones en vigor") and q45001.endswith("… ISO 45001.")
     assert "FIWARE" not in q45001  # not the later remark in the same paragraph
     # one standard's parts are told apart: 62443-3-3 is not 62443-4-1
     assert reqs["IEC 62443-3-3"].citation.quote.endswith("IEC 62443-3-3.")  # type: ignore[attr-defined]
     assert reqs["IEC 62443-4-1"].citation.quote.endswith("IEC 62443-4-1.")  # type: ignore[attr-defined]
+
+
+# 20958050, PCAP p. 8: Word's second-level bullet is a lowercase "o", which reads as "or"
+SOC_TEXT = (
+    "•  Las empresas licitadoras deberán acreditar también, que disponen de las siguientes "
+    "certificaciones vigentes a la fecha de presentación de su oferta:\n"
+    "o  Certificación de conformidad con el Esquema Nacional de Seguridad, como mínimo en "
+    "categoría media.\n"
+    "o  Certificación de que el Centro de Operaciones de Ciberseguridad (SOC) del licitador "
+    "está integrado en la Red Nacional de SOC (RNS) coordinada por el CCN-CERT, como mínimo en "
+    'nivel "Plata"\n'
+)
+
+
+def test_an_o_bulleted_item_is_quoted_with_its_list_so_it_never_reads_as_or() -> None:
+    block = Chunk("PCAP:b2", "PCAP", 8, SOC_TEXT)
+    field = Citation("PCAP:b2", "PCAP", 8, "Certificación de conformidad con el Esquema")
+    rns = "Red Nacional de SOC (RNS) coordinada por el CCN-CERT nivel PLATA"
+    for cert in ("ENS categoría MEDIA", rns):
+        c = cert_citation(cert, field, {block.id: block})
+        assert c is not None and quote_in(c.quote, SOC_TEXT)  # verbatim
+        assert c.quote.startswith("Las empresas licitadoras deberán acreditar también")
+        assert " … Certificación de" in c.quote and not c.quote.startswith("o ")
+    assert "Red Nacional de SOC" in cert_citation(rns, field, {block.id: block}).quote  # type: ignore[union-attr]
 
 
 def test_a_fail_whose_clause_is_not_found_cannot_discard() -> None:
