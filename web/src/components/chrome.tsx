@@ -1,9 +1,9 @@
 import { LogOut, Moon, Sun, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { storageGet, storageSet } from '@/lib/hooks'
-import { AUTH_KEY, VARIANT_KEY } from '@/pages/Login'
-import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, cn } from './ui'
+import { AUTH_KEY } from '@/pages/Login'
+import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from './ui'
 
 export function ThemeToggle() {
   const [dark, setDark] = useState(() => {
@@ -46,7 +46,7 @@ export function UserMenu({ compact }: { compact?: boolean }) {
       </MenuTrigger>
       <MenuContent>
         <MenuLabel>Dades i Codi Consulting, S.L.</MenuLabel>
-        <MenuItem onSelect={() => nav('perfil')}>
+        <MenuItem onSelect={() => nav('/app/empresa')}>
           <UserRound /> Perfil de empresa
         </MenuItem>
         <MenuSeparator />
@@ -60,32 +60,5 @@ export function UserMenu({ compact }: { compact?: boolean }) {
         </MenuItem>
       </MenuContent>
     </Menu>
-  )
-}
-
-const VARIANTS = [
-  { id: 'a', name: 'Bandeja' },
-  { id: 'b', name: 'Pipeline' },
-  { id: 'c', name: 'Copiloto' },
-]
-
-/** Only while we compare the three: the same screen in another variant. */
-export function VariantSwitcher() {
-  const loc = useLocation()
-  const [, current, ...rest] = loc.pathname.split('/')
-  return (
-    <div className="fixed top-2 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-card/95 p-1 text-xs shadow-pop backdrop-blur">
-      <span className="px-2 text-muted-foreground">Variante</span>
-      {VARIANTS.map((v) => (
-        <Link
-          key={v.id}
-          to={`/${v.id}/${rest.join('/')}`}
-          onClick={() => storageSet(VARIANT_KEY, v.id)}
-          className={cn('rounded-full px-3 py-1 font-medium transition-colors', current === v.id ? 'bg-foreground text-background' : 'hover:bg-muted')}
-        >
-          {v.id.toUpperCase()} · {v.name}
-        </Link>
-      ))}
-    </div>
   )
 }

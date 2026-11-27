@@ -1,7 +1,7 @@
 # ADR-0008: The front as a product, and the search as a background job
 
 - **Date:** 2026-11-25
-- **Status:** accepted (the variant to keep is still open: see Consequences)
+- **Status:** accepted; the variant decided on 26 Nov (see «Outcome of the comparison»)
 
 ## Context
 Pablo's review (22 Nov) called the first front a developer's review portal. Since 24 Nov nobody reviews by hand (discarded / candidate / question), so the review form had no reason to exist. The new front is for a company already logged in: it starts a search and follows it, manages its tenders (stage, notes, trash), reads each analysis next to its pliego, and keeps its profile alive. A search reads the feed, the rules and every candidate's pliegos: minutes, so the person must be able to leave and come back.
@@ -24,3 +24,12 @@ Pablo's review (22 Nov) called the first front a developer's review portal. Sinc
 - A job's task dies with the process: a restart mid-search leaves the job `lost` (its log is kept). Fine for one process; a second API worker would need the job state outside memory.
 - The free-text profile chat answers open questions only (with `LICITA_LIVE=1`); free text that creates a new fact is not built.
 - After Pablo picks a variant: delete the other two and the switcher, split the bundle (pdf.js and recharts on demand), and add tests for the flows (restore from the trash, citation → page).
+
+## Outcome of the comparison (26 Nov)
+A UI/UX review by an Opus agent (product and GTM view), accepted by Pablo: **one app at `/app`**, combining the three.
+- A's frame and inbox are the daily loop: «Hoy», with C's sentence and B's three KPIs on top. The list is grouped «Encajan» / «Dudosas» / questions / «Descartadas por Licita».
+- C's split tender page: the reasoning beside the pliego, where a citation opens its page highlighted. It is the moment that sells the product. On phones it becomes two tabs, Análisis and Pliego, and a citation switches to the pliego.
+- B's kanban as «Seguimiento», only for the tenders the company chose to follow, with the upcoming deadlines beside it.
+
+Variants and their switcher deleted; `/a`, `/b` and `/c` redirect to `/app`. The search summary draws the funnel (2.848 open → 5 to read), and the landing hero shows the cited page with the quote lit. Bundle split still pending.
+

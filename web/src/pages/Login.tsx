@@ -1,13 +1,12 @@
 import { ArrowRight, Lock } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { Logo } from '@/components/Logo'
 import { Button, Card, Input } from '@/components/ui'
 import { storageGet, storageSet } from '@/lib/hooks'
 
 export const AUTH_KEY = 'licita.session'
-export const VARIANT_KEY = 'licita.variant'
 
 export function loggedIn(): boolean {
   return storageGet(AUTH_KEY) === 'dades-i-codi'
@@ -15,6 +14,7 @@ export function loggedIn(): boolean {
 
 export default function Login() {
   const nav = useNavigate()
+  const from = (useLocation().state as { from?: string } | null)?.from
   const [busy, setBusy] = useState(false)
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-background px-4">
@@ -32,8 +32,7 @@ export default function Login() {
               e.preventDefault()
               setBusy(true)
               storageSet(AUTH_KEY, 'dades-i-codi')
-              const v = storageGet(VARIANT_KEY) ?? 'a'
-              setTimeout(() => nav(`/${v}`), 350)
+              setTimeout(() => nav(from?.startsWith('/app') ? from : '/app'), 350) // back to where the link pointed
             }}
           >
             <label className="grid gap-1 text-sm">

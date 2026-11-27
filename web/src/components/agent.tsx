@@ -144,7 +144,7 @@ export function AgentLog({ events, base, className, follow = true }: { events: J
           </motion.section>
         )
       })}
-      {done && <Summary e={done} base={base} />}
+      {done && <Summary e={done} base={base} events={events} />}
       {error && (
         <p className="flex items-center gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           <AlertTriangle className="size-4" /> {error.message}
@@ -155,13 +155,56 @@ export function AgentLog({ events, base, className, follow = true }: { events: J
   )
 }
 
-function Summary({ e, base }: { e: JobEvent; base: string }) {
+/** From everything published to the few worth reading: the search's value in one picture. Widths
+ * on a log scale, or 2.848 would flatten the 5 at the end into nothing. */
+export function Funnel({ steps }: { steps: { label: string; n: number; tone?: string }[] }) {
+  const max = Math.max(...steps.map((s) => s.n), 1)
+  const w = (n: number) => Math.max(8, (Math.log10(n + 1) / Math.log10(max + 1)) * 100)
+  return (
+    <ol className="space-y-1.5">
+      {steps.map((s, i) => (
+        <li key={s.label} className="grid grid-cols-[1fr_auto] items-center gap-3 text-[13px]">
+          <div className="relative h-7 overflow-hidden rounded-md bg-muted">
+            <motion.div
+              className={cn('absolute inset-y-0 left-0 rounded-md', s.tone ?? 'bg-primary/25')}
+              initial={{ width: 0 }}
+              animate={{ width: `${w(s.n)}%` }}
+              transition={{ duration: 0.6, delay: i * 0.08 }}
+            />
+            <span className="relative flex h-full items-center px-2.5">{s.label}</span>
+          </div>
+          <span className="w-14 text-right font-semibold tabular">{s.n.toLocaleString('es-ES', { useGrouping: 'always' })}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function Summary({ e, base, events }: { e: JobEvent; base: string; events: JobEvent[] }) {
   const c = e.counts ?? { candidate: 0, needs_info: 0, discarded: 0 }
+  const rules = events.find((x) => x.open !== undefined)
+  const analysed = e.analysed?.length ?? 0
   return (
     <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="rounded-xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-center gap-2 text-sm font-semibold">
         <Sparkles className="size-4 text-seal" /> Búsqueda terminada
       </div>
+      {rules?.open !== undefined && (
+        <div className="mt-3">
+          <Funnel
+            steps={[
+              { label: 'Licitaciones abiertas en la Plataforma', n: rules.open },
+              { label: 'De vuestro sector (CPV)', n: rules.sector ?? 0 },
+              { label: 'Pasan vuestras reglas', n: rules.candidates ?? 0 },
+              { label: 'Pliegos leídos por Licita', n: analysed },
+              { label: 'Candidatas para vosotros', n: c.candidate ?? 0, tone: 'bg-candidate/30' },
+            ]}
+          />
+          <p className="mt-2 text-xs text-muted-foreground">
+            De {rules.open.toLocaleString('es-ES', { useGrouping: 'always' })} licitaciones abiertas, solo tenéis que leer {c.candidate ?? 0}. Cada descarte lleva su cláusula.
+          </p>
+        </div>
+      )}
       <div className="mt-3 grid grid-cols-3 gap-2">
         {(['candidate', 'needs_info', 'discarded'] as Status[]).map((k) => (
           <div key={k} className={cn('rounded-lg px-3 py-2', STATUS[k].soft)}>

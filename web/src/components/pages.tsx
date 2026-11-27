@@ -16,7 +16,7 @@ import { Button, Card, Empty, Skeleton } from './ui'
 export function SearchPage({ base }: { base: string }) {
   const { events, running, job } = useJob()
   return (
-    <div className="mx-auto max-w-3xl">
+    <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Búsqueda de licitaciones</h1>
@@ -48,7 +48,7 @@ export function SearchPage({ base }: { base: string }) {
 export function TrashPage({ base }: { base: string }) {
   const { data, loading } = useLoad(api.trash)
   return (
-    <div className="mx-auto max-w-4xl">
+    <div>
       <h1 className="text-2xl font-semibold tracking-tight">Papelera</h1>
       <p className="mt-1 mb-6 text-sm text-muted-foreground">Las licitaciones descartadas se guardan 30 días. Podéis recuperarlas hasta entonces.</p>
       {loading && !data ? (

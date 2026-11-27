@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
-import { KEY_LABEL, REASONS, SOURCE_LABEL, date, money } from '@/lib/format'
+import { CPV_LABEL, KEY_LABEL, REASONS, SOURCE_LABEL, date, money } from '@/lib/format'
 import { invalidate, useLoad } from '@/lib/hooks'
 import type { Company, FactKey, JsonSchema, Question, Suggestion } from '@/lib/types'
 import { Badge, Button, Card, Dialog, DialogContent, Empty, Input, SectionTitle, Skeleton, Textarea, cn } from './ui'
@@ -420,8 +420,14 @@ export function ProfilePage() {
             <p className="mt-2 max-w-2xl text-sm leading-relaxed">{c.summary}</p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {c.cpv_prefixes.map((x) => (
-                <Badge key={x} className="bg-muted font-mono font-normal text-foreground">
-                  CPV {x}
+                <Badge key={x} className="bg-muted font-normal text-foreground">
+                  {CPV_LABEL[x] ? (
+                    <>
+                      {CPV_LABEL[x]} <span className="font-mono text-muted-foreground">{x}</span>
+                    </>
+                  ) : (
+                    `CPV ${x}`
+                  )}
                 </Badge>
               ))}
               <Badge className="bg-muted font-normal text-foreground">

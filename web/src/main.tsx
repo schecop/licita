@@ -2,17 +2,14 @@ import { StrictMode, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Navigate, Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router'
 import { Toaster, toast } from 'sonner'
-import { VariantSwitcher } from '@/components/chrome'
-import { ProfilePage } from '@/components/profile'
+import { BASE, Page, Questions, Shell, TenderPage, Today, Tracking } from '@/app/App'
 import { SearchPage, TrashPage } from '@/components/pages'
+import { ProfilePage } from '@/components/profile'
 import { api } from '@/lib/api'
 import { invalidate, setToday } from '@/lib/hooks'
 import { jobStore } from '@/lib/job'
 import Landing from '@/pages/Landing'
 import Login, { loggedIn } from '@/pages/Login'
-import { InboxA, PageA, QuestionsA, ShellA } from '@/variants/a/A'
-import { BoardB, DetailB, ShellB } from '@/variants/b/B'
-import { DetailC, HomeC, PageC, ShellC } from '@/variants/c/C'
 import './index.css'
 
 function Root() {
@@ -39,16 +36,19 @@ function Root() {
   )
 }
 
-/** The portal is for a company that has logged in (a demo flag: there is no real account). */
+/** The app is for a company that has logged in (a demo flag: there is no real account). */
 function Private({ children }: { children: ReactNode }) {
   const loc = useLocation()
   if (!loggedIn()) return <Navigate to="/entrar" replace state={{ from: loc.pathname }} />
-  return (
-    <>
-      {children}
-      <VariantSwitcher />
-    </>
-  )
+  return <>{children}</>
+}
+
+/** The three variants compared on 25-26 Nov became /app: old links still land somewhere sensible. */
+function Legacy() {
+  const loc = useLocation()
+  const rest = loc.pathname.split('/').slice(2).join('/')
+  const map: Record<string, string> = { perfil: 'empresa' }
+  return <Navigate to={`${BASE}/${map[rest] ?? rest}`} replace />
 }
 
 const router = createBrowserRouter([
@@ -58,51 +58,25 @@ const router = createBrowserRouter([
       { path: '/', element: <Landing /> },
       { path: '/entrar', element: <Login /> },
       {
-        path: '/a',
+        path: BASE,
         element: (
           <Private>
-            <ShellA />
+            <Shell />
           </Private>
         ),
         children: [
-          { index: true, element: <InboxA /> },
-          { path: 't/:n', element: <InboxA /> },
-          { path: 'preguntas', element: <QuestionsA /> },
-          { path: 'buscar', element: <PageA><SearchPage base="/a" /></PageA> },
-          { path: 'papelera', element: <PageA><TrashPage base="/a" /></PageA> },
-          { path: 'perfil', element: <PageA><ProfilePage /></PageA> },
+          { index: true, element: <Today /> },
+          { path: 't/:n', element: <TenderPage /> },
+          { path: 'seguimiento', element: <Tracking /> },
+          { path: 'preguntas', element: <Questions /> },
+          { path: 'buscar', element: <Page><SearchPage base={BASE} /></Page> },
+          { path: 'papelera', element: <Page><TrashPage base={BASE} /></Page> },
+          { path: 'empresa', element: <Page wide><ProfilePage /></Page> },
         ],
       },
-      {
-        path: '/b',
-        element: (
-          <Private>
-            <ShellB />
-          </Private>
-        ),
-        children: [
-          { index: true, element: <BoardB /> },
-          { path: 't/:n', element: <DetailB /> },
-          { path: 'buscar', element: <SearchPage base="/b" /> },
-          { path: 'papelera', element: <TrashPage base="/b" /> },
-          { path: 'perfil', element: <ProfilePage /> },
-        ],
-      },
-      {
-        path: '/c',
-        element: (
-          <Private>
-            <ShellC />
-          </Private>
-        ),
-        children: [
-          { index: true, element: <HomeC /> },
-          { path: 't/:n', element: <DetailC /> },
-          { path: 'buscar', element: <PageC><SearchPage base="/c" /></PageC> },
-          { path: 'papelera', element: <PageC><TrashPage base="/c" /></PageC> },
-          { path: 'perfil', element: <PageC><ProfilePage /></PageC> },
-        ],
-      },
+      { path: '/a/*', element: <Legacy /> },
+      { path: '/b/*', element: <Legacy /> },
+      { path: '/c/*', element: <Legacy /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

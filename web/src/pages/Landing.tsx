@@ -20,13 +20,13 @@ import { Logo } from '@/components/Logo'
 import { StatusBadge } from '@/components/tender'
 import { Badge, Button, Card, cn } from '@/components/ui'
 import { api, replay } from '@/lib/api'
-import { DOC_LABEL, NODES, STATUS, docOf, money, rowReason } from '@/lib/format'
+import { DOC_LABEL, NODES, docOf, money, rowReason } from '@/lib/format'
 import type { TenderDetail } from '@/lib/types'
 
 const DEMOS = [
   { n: '20967809', label: 'Traducción automática para la web de Calp', hint: 'una que encaja' },
   { n: '20836815', label: 'Data Driven para la Zona Franca', hint: 'una que no' },
-  { n: '20967453', label: 'Licencias IBM para IBERMUTUA', hint: 'una trampa' },
+  { n: '20967453', label: 'Licencias IBM para IBERMUTUA', hint: 'parece vuestra, pero no' },
 ]
 
 function nodeDetail(node: string, d: Record<string, unknown>): string {
@@ -38,7 +38,8 @@ function nodeDetail(node: string, d: Record<string, unknown>): string {
   if (node === 'retrieve') return `${String(d.pages)} páginas · ${String(d.chunks)} fragmentos`
   if (node === 'extract') {
     const f = (d.fields ?? {}) as Record<string, string>
-    return `${Object.values(f).filter((v) => v === 'verified' || v === 'explicit_none').length}/${Object.keys(f).length} campos con cita verificada`
+    const cited = Object.values(f).filter((v) => v === 'verified' || v === 'explicit_none').length
+    return `${cited} datos citados; el resto no aparece en el pliego`
   }
   if (node === 'requirements') {
     const r = (d.requirements ?? {}) as Record<string, string>
@@ -156,6 +157,14 @@ function Demo() {
                     </Badge>
                   )}
                 </div>
+                {detail.status === 'discarded' && (
+                  <p className="text-xs text-muted-foreground">
+                    Aunque haya razones a favor, basta un requisito excluyente probado para descartarla: la cláusula del pliego y el dato de la empresa que la contradice.
+                  </p>
+                )}
+                <Link to={`/app/t/${detail.number}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                  Abrir el análisis completo, con el pliego <ArrowRight className="size-4" />
+                </Link>
               </motion.div>
             ) : (
               <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex h-full flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
@@ -170,6 +179,38 @@ function Demo() {
         </div>
       </div>
     </Card>
+  )
+}
+
+/** The hero's second half: the page of the pliego the decision cites, the quote lit up. A sketch
+ * of the real page (Zona Franca, PCAP p. 8), not an image: light in both themes and on phones. */
+function PliegoPage() {
+  return (
+    <div className="absolute top-0 right-0 w-[78%] rotate-2 rounded-lg border border-border bg-white p-4 text-[#1f2937] shadow-pop sm:w-[72%]" aria-hidden="true">
+      <div className="flex items-center justify-between text-[9px] font-semibold tracking-wide text-[#6b7280] uppercase">
+        <span>Pliego de cláusulas administrativas</span>
+        <span>p. 8</span>
+      </div>
+      <div className="mt-3 space-y-1.5">
+        {[92, 60].map((w, i) => (
+          <div key={i} className="h-1.5 rounded bg-[#e5e7eb]" style={{ width: `${w}%` }} />
+        ))}
+        <p className="pt-1 text-[10px] font-semibold">F.2. Solvencia técnica o profesional</p>
+        <p className="relative w-fit text-[10px] leading-snug">
+          <motion.span
+            className="absolute -inset-x-0.5 -inset-y-px rounded-sm bg-[#fde047]"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            style={{ originX: 0 }}
+            transition={{ duration: 0.7, delay: 1.1, ease: 'easeOut' }}
+          />
+          <span className="relative">2 o más proyectos Data Driven ejecutados de inicio a fin</span>
+        </p>
+        {[90, 76, 93, 54].map((w, i) => (
+          <div key={i} className="h-1.5 rounded bg-[#e5e7eb]" style={{ width: `${w}%` }} />
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -240,8 +281,9 @@ export default function Landing() {
             <p className="mt-4 text-xs text-muted-foreground">Datos reales de PLACSP · empresa ficticia · ningún modelo se llama desde la demo</p>
           </motion.div>
 
-          <motion.div initial={{ opacity: 0, y: 16, rotate: 0.5 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.6, delay: 0.15 }} className="relative">
-            <Card className="relative z-10 p-5 shadow-pop">
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.15 }} className="relative pb-24 sm:pb-0 sm:pr-16">
+            <PliegoPage />
+            <Card className="relative z-10 mt-36 p-5 shadow-pop sm:mt-32 sm:mr-14">
               <div className="flex items-center gap-2">
                 <StatusBadge status="discarded" />
                 <span className="text-xs text-muted-foreground">descarte con prueba</span>
@@ -251,20 +293,13 @@ export default function Landing() {
               <figure className="mt-3 rounded-lg border-l-2 border-primary/60 bg-muted/60 px-3 py-2">
                 <QuoteIcon className="mb-1 size-3.5 text-primary" />
                 <blockquote className="text-[13px] italic">«2 o más proyectos Data Driven ejecutados de inicio a fin»</blockquote>
-                <figcaption className="mt-1 text-[11px] text-muted-foreground">Pliego administrativo, página 8</figcaption>
+                <figcaption className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  Pliego administrativo, página 8
+                  <span className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary-soft px-1.5 py-0.5 font-mono text-primary">
+                    <FileSearch className="size-3" /> ver en el pliego
+                  </span>
+                </figcaption>
               </figure>
-            </Card>
-            <Card className="absolute -right-3 -bottom-10 z-20 w-60 p-4 shadow-pop md:-right-8">
-              <div className="flex items-center gap-2 text-xs font-medium">
-                <span className={cn('size-2 rounded-full', STATUS.candidate.dot)} /> 5 candidatas hoy
-              </div>
-              <div className="mt-2 space-y-1.5">
-                {[70, 45, 85].map((w, i) => (
-                  <div key={i} className="h-1.5 rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-candidate/70" style={{ width: `${w}%` }} />
-                  </div>
-                ))}
-              </div>
             </Card>
           </motion.div>
         </div>

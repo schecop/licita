@@ -218,6 +218,14 @@ export const KEY_LABEL: Record<string, string> = {
   'finance.solvency': 'Solvencia de la empresa',
 }
 
+/** The CPV divisions the profile uses, by name (the profile's own comments, Reglamento CPV). */
+export const CPV_LABEL: Record<string, string> = {
+  '72200000': 'Programación y consultoría de software',
+  '72300000': 'Servicios relacionados con datos',
+  '72260000': 'Servicios relacionados con el software',
+  '72600000': 'Apoyo informático y consultoría',
+}
+
 export const SOURCE_LABEL: Record<string, string> = {
   onboarding: 'alta',
   question: 'respuesta a Licita',
