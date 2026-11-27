@@ -6,8 +6,10 @@
 
 const DAY = 86_400_000
 let offsetDays = 0
+let pinnedDay: string | null = null
 
 export function setToday(d: string | null, now: Date = new Date()) {
+  pinnedDay = d
   if (!d) {
     offsetDays = 0
     return
@@ -15,6 +17,11 @@ export function setToday(d: string | null, now: Date = new Date()) {
   const pinned = new Date(`${d}T00:00:00`)
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   offsetDays = Math.round((pinned.getTime() - midnight.getTime()) / DAY)
+}
+
+/** The day the server pins (YYYY-MM-DD), or null when the app runs on the real date. */
+export function getPinned(): string | null {
+  return pinnedDay
 }
 
 /** Now, in the demo's calendar (keeps the time of day, so the greeting is right). */

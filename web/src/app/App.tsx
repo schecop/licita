@@ -48,9 +48,10 @@ import {
   VerdictBadge,
   VerdictDot,
 } from '@/components/tender'
-import { Button, Card, Dialog, DialogContent, Empty, Input, Kbd, SectionTitle, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, cn } from '@/components/ui'
+import { Button, Card, Dialog, DialogContent, Empty, Input, Kbd, SectionTitle, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip, cn } from '@/components/ui'
 import { api } from '@/lib/api'
 import { KEY_LABEL, STAGE_LABEL, VERDICT, date, dateTime, daysUntil, greeting, moneyShort, rowReason, verdictOf, type Verdict } from '@/lib/format'
+import { getPinned } from '@/lib/clock'
 import { getToday, invalidate, storageGet, storageSet, useHotkeys, useLoad } from '@/lib/hooks'
 import type { Stage, TenderRow } from '@/lib/types'
 
@@ -136,6 +137,7 @@ export function Shell() {
             <Logo compact />
           </span>
           <span className="hidden text-sm text-muted-foreground md:inline">Dades i Codi Consulting</span>
+          <DemoDay />
           <div className="ml-auto">
             <JobIndicator base={BASE} />
           </div>
@@ -145,6 +147,27 @@ export function Shell() {
         </main>
       </div>
     </div>
+  )
+}
+
+/** The demo runs on a pinned day (LICITA_TODAY): its analyses were made on that day, so deadlines
+ * read as they did then. Said on screen, so the date is not mistaken for a bug. */
+function DemoDay() {
+  useLoad(api.health) // re-renders once the server has said which day is pinned
+  const day = getPinned()
+  if (!day) return null
+  const label = date(`${day}T12:00:00`, { day: 'numeric', month: 'short', year: 'numeric' })
+  return (
+    <Tooltip content={`Demostración con datos reales de la Plataforma de Contratación tal como estaban el ${label}. Los plazos y los análisis se calculan respecto a ese día.`}>
+      <span className="inline-flex cursor-help items-center gap-1.5 rounded-full border border-question/30 whitespace-nowrap bg-question-soft px-2.5 py-0.5 text-xs font-medium text-question">
+        <CalendarClock className="size-3.5 shrink-0" />
+        <span>
+          Demo ·{' '}
+          <span className="hidden sm:inline">datos de PLACSP del </span>
+          {label}
+        </span>
+      </span>
+    </Tooltip>
   )
 }
 
