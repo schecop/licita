@@ -90,7 +90,7 @@ describe('the quote in the pliego', () => {
 describe('reasons in Spanish', () => {
   it('turns the code reasons into a sentence', () => {
     expect(rowReason('certification ISO 45001: requires ISO 45001: not held; certification ISO 14001: requires ISO 14001: not held', 'requirements')).toBe(
-      'El pliego exige Certificación ISO 45001, Certificación ISO 14001, y vuestro perfil no lo cumple.',
+      'El pliego exige Certificación ISO 45001, Certificación ISO 14001, y el perfil de la empresa no lo cumple.',
     )
     expect(humanize('turnover €837,000: company €1,400,000 [pass]')).toBe('volumen de negocios 837.000 €: empresa 1.400.000 € ✓')
     expect(rowReason('Excluida. [uncited: to review]', 'model')).toBe('Excluida.')

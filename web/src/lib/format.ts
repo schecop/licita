@@ -58,7 +58,7 @@ export function daysLabel(days: number | null): string {
 
 export const STATUS: Record<Status, { label: string; short: string; tone: string; dot: string; soft: string; text: string }> = {
   candidate: { label: 'Candidata', short: 'Candidata', tone: 'candidate', dot: 'bg-candidate', soft: 'bg-candidate-soft', text: 'text-candidate' },
-  needs_info: { label: 'Pregunta para vosotros', short: 'Pregunta', tone: 'question', dot: 'bg-question', soft: 'bg-question-soft', text: 'text-question' },
+  needs_info: { label: 'Falta un dato', short: 'Falta un dato', tone: 'question', dot: 'bg-question', soft: 'bg-question-soft', text: 'text-question' },
   discarded: { label: 'Descartada', short: 'Descartada', tone: 'discarded', dot: 'bg-discarded', soft: 'bg-discarded-soft', text: 'text-discarded' },
 }
 
@@ -74,15 +74,15 @@ export function verdictOf(t: Pick<TenderRow, 'status' | 'decision' | 'decided_by
 }
 
 export const VERDICT: Record<Verdict, { label: string; hint: string; dot: string; soft: string; text: string; ring?: string }> = {
-  fits: { label: 'Encaja', hint: 'Licita cree que podéis presentaros', dot: 'bg-candidate', soft: 'bg-candidate-soft', text: 'text-candidate' },
+  fits: { label: 'Encaja', hint: 'El perfil de la empresa encaja con lo que pide el pliego', dot: 'bg-candidate', soft: 'bg-candidate-soft', text: 'text-candidate' },
   doubtful: {
     label: 'Dudosa',
-    hint: 'Licita ve un motivo para no presentaros, pero sin prueba: no la descarta y os la deja revisar',
+    hint: 'Hay un motivo en contra, pero sin prueba: Licita no la descarta y la deja para revisión',
     dot: 'bg-transparent ring-2 ring-inset ring-candidate',
     soft: 'bg-muted',
     text: 'text-foreground',
   },
-  question: { label: 'Pregunta para vosotros', hint: 'Falta un dato de la empresa para decidir', dot: 'bg-question', soft: 'bg-question-soft', text: 'text-question' },
+  question: { label: 'Falta un dato', hint: 'Falta un dato de la empresa para decidir', dot: 'bg-question', soft: 'bg-question-soft', text: 'text-question' },
   proven: { label: 'Descartada con prueba', hint: 'La cláusula y el dato que la contradice, comprobados por código', dot: 'bg-discarded', soft: 'bg-discarded-soft', text: 'text-discarded' },
   discarded: { label: 'Descartada', hint: 'Descartada con la cláusula citada y confianza alta', dot: 'bg-discarded', soft: 'bg-discarded-soft', text: 'text-discarded' },
 }
@@ -115,54 +115,54 @@ export function explainRequirement(r: Requirement): { text: string; figures: str
   for (const m of r.reason.matchAll(/(turnover|insurance|net_worth|similar services) €([\d,]+)[^:;]*?:\s*(?:company €([\d,]+)|amount met \(best year (\d{4}) €([\d,]+))/g)) {
     const kind = KIND_ES[m[1]] ?? m[1]
     const line = m[3]
-      ? `${kind}: piden ${eurNum(m[2])} €, tenéis ${eurNum(m[3])} €`
-      : `${kind}: piden ${eurNum(m[2])} €, vuestro mejor año (${m[4]}) suma ${eurNum(m[5])} €`
+      ? `${kind}: exigido ${eurNum(m[2])} €, la empresa acredita ${eurNum(m[3])} €`
+      : `${kind}: exigido ${eurNum(m[2])} €, mejor año de la empresa (${m[4]}): ${eurNum(m[5])} €`
     if (!seen.has(line)) {
       seen.add(line)
       figures.push(line)
     }
   }
   if (/net_worth positive: company €([\d,]+)/.test(r.reason) && !figures.some((f) => f.startsWith('patrimonio'))) {
-    figures.push(`patrimonio neto positivo: tenéis ${eurNum(/net_worth positive: company €([\d,]+)/.exec(r.reason)![1])} €`)
+    figures.push(`patrimonio neto positivo: la empresa acredita ${eurNum(/net_worth positive: company €([\d,]+)/.exec(r.reason)![1])} €`)
   }
   const none = r.reason.includes('requires none')
   if (r.name === 'economic_solvency' || r.name === 'technical_solvency') {
     const what = r.name === 'economic_solvency' ? 'la solvencia económica' : 'la solvencia técnica'
     if (none) return { text: `El pliego no exige ${what}.`, figures }
-    if (r.verdict === 'pass') return { text: `Cumplís ${what} que pide el pliego.`, figures }
-    if (r.verdict === 'fail') return { text: `No alcanzáis ${what} que exige el pliego.`, figures }
+    if (r.verdict === 'pass') return { text: `La empresa cumple ${what} que pide el pliego.`, figures }
+    if (r.verdict === 'fail') return { text: `La empresa no alcanza ${what} que exige el pliego.`, figures }
     if (r.name === 'technical_solvency' && r.reason.includes('amount met'))
-      return { text: 'El importe de servicios similares está cubierto; queda por juzgar si vuestros proyectos son «similares» tal como los define el pliego.', figures }
+      return { text: 'El importe de servicios similares está cubierto; queda por valorar si los proyectos de la empresa son «similares» tal como los define el pliego.', figures }
     return { text: `No se ha podido comprobar del todo ${what}: el pliego la pide de una forma que el código no mide (abierto).`, figures }
   }
   if (r.name.startsWith('certification ')) {
     const cert = r.name.slice('certification '.length)
-    if (r.verdict === 'pass') return { text: `El pliego exige ${cert} y la tenéis.`, figures }
-    if (r.verdict === 'fail') return { text: `El pliego exige ${cert} y no consta que la tengáis.`, figures }
-    return { text: `El pliego pide ${cert}: no consta en vuestro perfil, así que queda abierto.`, figures }
+    if (r.verdict === 'pass') return { text: `El pliego exige ${cert}: la empresa la tiene.`, figures }
+    if (r.verdict === 'fail') return { text: `El pliego exige ${cert}: no consta en el perfil de la empresa.`, figures }
+    return { text: `El pliego pide ${cert}: no consta en el perfil, queda abierto.`, figures }
   }
   return { text: humanize(r.reason), figures }
 }
 
 export const STAGES: { id: Stage; label: string; hint: string }[] = [
-  { id: 'nueva', label: 'Nueva', hint: 'Aún no la habéis mirado' },
+  { id: 'nueva', label: 'Nueva', hint: 'Pendiente de revisar' },
   { id: 'interesa', label: 'Interesa', hint: 'Vale la pena estudiarla' },
-  { id: 'preparando', label: 'Preparando oferta', hint: 'Estáis preparando la documentación' },
+  { id: 'preparando', label: 'Preparando oferta', hint: 'Documentación de la oferta en preparación' },
   { id: 'presentada', label: 'Presentada', hint: 'Oferta enviada, a la espera' },
-  { id: 'ganada', label: 'Ganada', hint: 'Adjudicada a vosotros' },
+  { id: 'ganada', label: 'Ganada', hint: 'Adjudicada a la empresa' },
   { id: 'perdida', label: 'Perdida', hint: 'Adjudicada a otro licitador' },
   { id: 'no_interesa', label: 'No interesa', hint: 'Decidisteis no presentaros' },
 ]
 export const STAGE_LABEL: Record<Stage, string> = Object.fromEntries(STAGES.map((s) => [s.id, s.label])) as Record<Stage, string>
 
 export const REASONS: { id: Reason; label: string; hint: string }[] = [
-  { id: 'actividad', label: 'No es nuestra actividad', hint: 'Licita aprenderá qué servicios no prestáis' },
+  { id: 'actividad', label: 'Fuera de la actividad de la empresa', hint: 'Licita aprenderá qué servicios no presta la empresa' },
   { id: 'presupuesto', label: 'Presupuesto', hint: 'Demasiado pequeño o demasiado grande' },
-  { id: 'zona', label: 'Zona / presencialidad', hint: 'No podéis dar servicio allí' },
-  { id: 'solvencia', label: 'Solvencia o certificaciones', hint: 'Nos ayuda a revisar el análisis' },
+  { id: 'zona', label: 'Zona / presencialidad', hint: 'Sin capacidad de servicio en esa zona' },
+  { id: 'solvencia', label: 'Solvencia o certificaciones', hint: 'Sirve para revisar el análisis' },
   { id: 'plazo', label: 'Plazo', hint: 'No da tiempo a preparar la oferta' },
-  { id: 'capacidad', label: 'Sin capacidad ahora', hint: 'Temporal: no cambia vuestro perfil' },
-  { id: 'otro', label: 'Otro motivo', hint: 'Contádnoslo abajo' },
+  { id: 'capacidad', label: 'Sin capacidad ahora', hint: 'Temporal: no modifica el perfil' },
+  { id: 'otro', label: 'Otro motivo', hint: 'Indicar el motivo abajo' },
 ]
 
 export const FIELD_NAMES: Record<string, string> = {
@@ -208,7 +208,7 @@ export function docOf(chunk: string): string {
 
 export const KEY_LABEL: Record<string, string> = {
   'delivery.onsite': 'Trabajo presencial',
-  'services.lines': 'Servicios que prestáis',
+  'services.lines': 'Servicios que presta la empresa',
   'tech.stack': 'Tecnologías',
   'vendors.partnerships': 'Acuerdos con fabricantes',
   'staff.certifications': 'Certificaciones del equipo',
@@ -230,7 +230,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   onboarding: 'alta',
   question: 'respuesta a Licita',
   correction: 'corrección',
-  manual: 'editado por vosotros',
+  manual: 'editado en el perfil',
 }
 
 const TERMS: [RegExp, string][] = [
@@ -258,9 +258,9 @@ const TERMS: [RegExp, string][] = [
   [/bad_quote/g, 'cita no verificada'],
   [/not_found/g, 'no encontrada'],
   [/certification /g, 'certificación '],
-  [/requires (.+?): not held/g, 'exige $1: no la tenéis'],
-  [/requires (.+?): held/g, 'exige $1: la tenéis'],
-  [/requires (.+?): company is (.+?)(?=;|$)/g, 'exige $1: tenéis $2'],
+  [/requires (.+?): not held/g, 'exige $1: no consta'],
+  [/requires (.+?): held/g, 'exige $1: la empresa la tiene'],
+  [/requires (.+?): company is (.+?)(?=;|$)/g, 'exige $1: la empresa tiene $2'],
   [/\brequires\b/g, 'exige'],
   [/company/g, 'empresa'],
   [/ OR /g, ' o '],
@@ -287,9 +287,9 @@ export function requirementName(name: string): string {
 export function rowReason(reason: string, by: string): string {
   if (by !== 'rules' && by !== 'requirements') return reason.replace(/\s*\[[a-z :]+\]\s*$/i, '')
   const parts = reason.split(/;\s*/).map((p) => p.split(':')[0]).filter(Boolean)
-  if (reason.startsWith('solvency not established')) return 'No se ha podido establecer la solvencia exigida en los pliegos: queda como candidata para que la reviséis.'
+  if (reason.startsWith('solvency not established')) return 'No se ha podido establecer la solvencia exigida en los pliegos: queda como candidata para su revisión.'
   const names = [...new Set(parts.map((p) => requirementName(p.trim())))]
-  return `El pliego exige ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` y ${names.length - 3} más` : ''}, y vuestro perfil no lo cumple.`
+  return `El pliego exige ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` y ${names.length - 3} más` : ''}, y el perfil de la empresa no lo cumple.`
 }
 
 const KINDS: Record<string, string> = {

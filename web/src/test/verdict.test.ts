@@ -40,16 +40,16 @@ describe('requirements in Spanish', () => {
       reason: '(net_worth positive: company €420,000 [pass] OR other no amount [open]); net_worth positive: company €420,000 [pass]',
       citation: null,
     })
-    expect(r.text).toBe('Cumplís la solvencia económica que pide el pliego.')
-    expect(r.figures).toEqual(['patrimonio neto positivo: tenéis 420.000 €'])
+    expect(r.text).toBe('La empresa cumple la solvencia económica que pide el pliego.')
+    expect(r.figures).toEqual(['patrimonio neto positivo: la empresa acredita 420.000 €'])
     const t = explainRequirement({
       name: 'technical_solvency',
       verdict: 'open',
       reason: 'similar services €106,904: amount met (best year 2025 €520,000, every project counted; by year: 2025 €520,000)',
       citation: null,
     })
-    expect(t.text).toContain('queda por juzgar')
-    expect(t.figures).toEqual(['servicios similares: piden 106.904 €, vuestro mejor año (2025) suma 520.000 €'])
+    expect(t.text).toContain('queda por valorar')
+    expect(t.figures).toEqual(['servicios similares: exigido 106.904 €, mejor año de la empresa (2025): 520.000 €'])
     expect(JSON.stringify([r, t])).not.toMatch(/company|amount met|whether/)
   })
   it('formats amounts that arrive as text', () => {

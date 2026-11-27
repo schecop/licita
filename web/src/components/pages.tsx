@@ -21,7 +21,7 @@ export function SearchPage({ base }: { base: string }) {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Búsqueda de licitaciones</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Licita lee la Plataforma de Contratación, filtra con vuestras reglas y analiza cada pliego. Podéis salir de esta pantalla: la búsqueda sigue en segundo plano.
+            Licita lee la Plataforma de Contratación, aplica las reglas del perfil y analiza cada pliego. La búsqueda continúa en segundo plano aunque se salga de esta pantalla.
           </p>
         </div>
         <SearchButton />
@@ -36,8 +36,8 @@ export function SearchPage({ base }: { base: string }) {
             <AgentLog events={events} base={base} />
           </>
         ) : (
-          <Empty icon={<Radar />} title="Aún no habéis lanzado ninguna búsqueda">
-            Pulsad «Búscame licitaciones» y veréis cada paso del agente.
+          <Empty icon={<Radar />} title="Todavía no se ha lanzado ninguna búsqueda">
+            Con «Buscar licitaciones» se muestra cada paso del agente.
           </Empty>
         )}
       </Card>
@@ -50,12 +50,12 @@ export function TrashPage({ base }: { base: string }) {
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Papelera</h1>
-      <p className="mt-1 mb-6 text-sm text-muted-foreground">Las licitaciones descartadas se guardan 30 días. Podéis recuperarlas hasta entonces.</p>
+      <p className="mt-1 mb-6 text-sm text-muted-foreground">Las licitaciones descartadas se conservan 30 días y pueden recuperarse hasta entonces.</p>
       {loading && !data ? (
         <Skeleton className="h-40" />
       ) : !data?.length ? (
         <Empty icon={<Trash2 />} title="La papelera está vacía">
-          Cuando descartéis una licitación, vendrá aquí con vuestro motivo.
+          Las licitaciones descartadas aparecen aquí con el motivo indicado.
         </Empty>
       ) : (
         <div className="space-y-2">
@@ -77,7 +77,7 @@ export function TrashPage({ base }: { base: string }) {
                     <p className="mt-1.5 text-xs text-muted-foreground">
                       {why ? (
                         <>
-                          Vuestro motivo: <span className="font-medium text-foreground">{why}</span>
+                          Motivo: <span className="font-medium text-foreground">{why}</span>
                           {t.discard?.text ? ` · «${t.discard.text}»` : ''}
                         </>
                       ) : (

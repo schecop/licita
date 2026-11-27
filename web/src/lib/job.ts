@@ -1,5 +1,5 @@
 // The search job, held once for the whole app: every screen reads the same state, so a person can
-// start «Búscame licitaciones», leave, and see the progress in the header from anywhere. The
+// start «Buscar licitaciones», leave, and see the progress in the header from anywhere. The
 // browser's EventSource reconnects by itself and sends Last-Event-ID; the API replays from there.
 import { useSyncExternalStore } from 'react'
 import { api } from './api'

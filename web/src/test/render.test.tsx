@@ -50,6 +50,8 @@ beforeEach(() => {
       calls()
       const body = url.includes('/api/questions')
         ? { questions: [], live: false }
+        : url.includes('/api/company')
+          ? { keys: [{ key: 'commercial.terms', fact: null }, { key: 'tech.stack', fact: { status: 'complete' } }], questions: [], suggestions: [] }
         : url.match(/\/api\/tenders\/\d+$/)
           ? detail
           : url.includes('/api/tenders') || url.includes('/api/trash')
@@ -74,9 +76,10 @@ function at(path: string, routes: { path: string; element: React.ReactNode }[]) 
 describe('the app settles', () => {
   it('Hoy groups a doubtful candidate apart and sums what is in play', async () => {
     at('/app', [{ path: '/app', element: <Today /> }])
-    expect(await screen.findByText('Dudosas: revisadlas')).toBeInTheDocument()
+    expect(await screen.findByText('Dudosas: requieren revisión')).toBeInTheDocument()
     expect(screen.getByText('Licita duda:')).toBeInTheDocument()
     expect(screen.getByText('En juego')).toBeInTheDocument()
+    expect(await screen.findByText('Perfil completado: 1 de 2 temas')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 200))
     expect(calls.mock.calls.length).toBeLessThan(10) // a loop would refetch forever
   })
@@ -92,7 +95,7 @@ describe('the app settles', () => {
   it('the tender page carries the reasoning and the requirements in Spanish', async () => {
     at('/app/t/1', [{ path: '/app/t/:n', element: <TenderPage /> }])
     await waitFor(() => expect(screen.getAllByText(/Candidata · dudosa/).length).toBeGreaterThan(0))
-    expect(screen.getByText('Cumplís la solvencia económica que pide el pliego.')).toBeInTheDocument()
+    expect(screen.getByText('La empresa cumple la solvencia económica que pide el pliego.')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 300))
     expect(calls.mock.calls.length).toBeLessThan(10)
   })

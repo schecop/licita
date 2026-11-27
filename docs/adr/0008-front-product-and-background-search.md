@@ -31,5 +31,5 @@ A UI/UX review by an Opus agent (product and GTM view), accepted by Pablo: **one
 - C's split tender page: the reasoning beside the pliego, where a citation opens its page highlighted. It is the moment that sells the product. On phones it becomes two tabs, Análisis and Pliego, and a citation switches to the pliego.
 - B's kanban as «Seguimiento», only for the tenders the company chose to follow, with the upcoming deadlines beside it.
 
-Variants and their switcher deleted; `/a`, `/b` and `/c` redirect to `/app`. The search summary draws the funnel (2.848 open → 5 to read), and the landing hero shows the cited page with the quote lit. Bundle split still pending.
+Variants and their switcher deleted; `/a`, `/b` and `/c` redirect to `/app`. The search summary draws the funnel (2.848 open → 5 to read), and the landing hero shows the cited page with the quote lit. Bundle split (27 Nov): the landing loads ~221 kB gzipped instead of 530; the app loads after login, pdf.js with the pliego, recharts with the criteria. A chunk that fails to download (a deploy, a dev reload) reloads the page once; any other render error shows a friendly screen.
 

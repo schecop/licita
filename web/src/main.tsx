@@ -1,16 +1,27 @@
-import { StrictMode, useEffect, type ReactNode } from 'react'
+import { StrictMode, Suspense, lazy, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Navigate, Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router'
 import { Toaster, toast } from 'sonner'
-import { BASE, Page, Questions, Shell, TenderPage, Today, Tracking } from '@/app/App'
-import { SearchPage, TrashPage } from '@/components/pages'
-import { ProfilePage } from '@/components/profile'
+import { ErrorScreen } from '@/components/ErrorScreen'
 import { api } from '@/lib/api'
 import { invalidate, setToday } from '@/lib/hooks'
 import { jobStore } from '@/lib/job'
 import Landing from '@/pages/Landing'
 import Login, { loggedIn } from '@/pages/Login'
 import './index.css'
+
+// the company's app loads after login, so the landing does not carry it (nor pdf.js, nor charts)
+const app = () => import('@/app/App')
+const Shell = lazy(() => app().then((m) => ({ default: m.Shell })))
+const Today = lazy(() => app().then((m) => ({ default: m.Today })))
+const TenderPage = lazy(() => app().then((m) => ({ default: m.TenderPage })))
+const Tracking = lazy(() => app().then((m) => ({ default: m.Tracking })))
+const Questions = lazy(() => app().then((m) => ({ default: m.Questions })))
+const Page = lazy(() => app().then((m) => ({ default: m.Page })))
+const SearchPage = lazy(() => import('@/components/pages').then((m) => ({ default: m.SearchPage })))
+const TrashPage = lazy(() => import('@/components/pages').then((m) => ({ default: m.TrashPage })))
+const ProfilePage = lazy(() => import('@/components/profile').then((m) => ({ default: m.ProfilePage })))
+const BASE = '/app'
 
 function Root() {
   useEffect(() => {
@@ -30,7 +41,9 @@ function Root() {
   }, [])
   return (
     <>
-      <Outlet />
+      <Suspense fallback={<div className="flex h-dvh items-center justify-center text-sm text-muted-foreground">Cargando…</div>}>
+        <Outlet />
+      </Suspense>
       <Toaster position="bottom-right" richColors closeButton toastOptions={{ className: 'font-sans' }} />
     </>
   )
@@ -54,6 +67,7 @@ function Legacy() {
 const router = createBrowserRouter([
   {
     element: <Root />,
+    errorElement: <ErrorScreen />,
     children: [
       { path: '/', element: <Landing /> },
       { path: '/entrar', element: <Login /> },

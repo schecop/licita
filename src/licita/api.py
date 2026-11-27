@@ -403,7 +403,7 @@ def create_app(
 
     @app.post("/api/search")
     async def search(body: SearchIn | None = None) -> dict[str, Any]:
-        """Start «Búscame licitaciones» (or join the one running)."""
+        """Start «Buscar licitaciones» (or join the one running)."""
         pinned = (body.today if body else None) or (
             date.fromisoformat(os.environ["LICITA_TODAY"])
             if os.environ.get("LICITA_TODAY")

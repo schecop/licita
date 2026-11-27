@@ -1,4 +1,4 @@
-"""«Búscame licitaciones»: the whole path as a background job, to leave and come back to.
+"""«Buscar licitaciones»: the whole path as a background job, to leave and come back to.
 
     POST /api/search          -> a job id; the job runs in this process
     GET  /api/jobs/{id}/events -> its events as SSE, from the start or from Last-Event-ID
@@ -238,12 +238,12 @@ def search_steps(
     day is in the past, so the cached feed is the day's feed)."""
 
     async def steps(emit: Callable[..., None]) -> AsyncIterator[None]:
-        emit("start", "Empiezo a buscar licitaciones para vuestra empresa", today=now.date())
+        emit("start", "Inicio de la búsqueda de licitaciones", today=now.date())
         yield None
 
         emit("step", "Leyendo las novedades de la Plataforma de Contratación", step="feed")
         if ingest is None:
-            emit("log", "Uso el feed ya descargado de ese día (sin peticiones a PLACSP)")
+            emit("log", "Feed del día ya descargado (sin peticiones a PLACSP)")
         else:
             try:
                 r = await asyncio.to_thread(ingest)
@@ -255,14 +255,14 @@ def search_steps(
                 )
             except Exception as err:
                 emit(
-                    "warn", f"No he podido leer PLACSP ({type(err).__name__}); sigo con lo guardado"
+                    "warn",
+                    f"PLACSP no responde ({type(err).__name__}): "
+                    "la búsqueda continúa con los datos guardados",
                 )
         emit("step_done", "Feed leído", step="feed")
         yield None
 
-        emit(
-            "step", "Filtrando con las reglas de vuestro perfil (CPV, importe, plazo)", step="rules"
-        )
+        emit("step", "Aplicando las reglas del perfil (CPV, importe, plazo)", step="rules")
 
         def open_tenders() -> list[Tender]:  # in a thread: ~13k rows parsed from JSON
             store = Store(cfg.placsp.db_path)
@@ -279,7 +279,7 @@ def search_steps(
         )
         emit(
             "log",
-            f"{len(screened):,} licitaciones abiertas → {it} de vuestro sector (CPV) → "
+            f"{len(screened):,} licitaciones abiertas → {it} del sector de la empresa (CPV) → "
             f"{len(candidates)} pasan todas las reglas".replace(",", "."),
             open=len(screened),
             sector=it,
@@ -293,7 +293,7 @@ def search_steps(
         pending = [s for s, n in zip(candidates, numbers, strict=True) if n not in saved]
         emit(
             "step",
-            f"Leyendo los pliegos de {len(saved)} licitaciones que pasan vuestras reglas",
+            f"Lectura de los pliegos de {len(saved)} licitaciones que cumplen las reglas",
             step="analyse",
             total=len(saved),
         )
@@ -337,7 +337,7 @@ def search_steps(
         emit("step_done", "Análisis terminado", step="analyse")
         emit(
             "done",
-            f"{counts['candidate']} candidatas, {counts['needs_info']} preguntas para vosotros y "
+            f"{counts['candidate']} candidatas, {counts['needs_info']} datos pendientes y "
             f"{counts['discarded']} descartadas con su cláusula",
             counts=counts,
             analysed=saved,

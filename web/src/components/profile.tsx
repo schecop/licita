@@ -1,7 +1,7 @@
 import { Building2, Check, CircleHelp, Lightbulb, MessageSquare, Pencil, Plus, Send, Sparkles, X } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { CPV_LABEL, KEY_LABEL, REASONS, SOURCE_LABEL, date, money } from '@/lib/format'
@@ -15,8 +15,8 @@ const PROP_LABEL: Record<string, string> = {
   onsite_provinces: 'Provincias con servicio presencial',
   full_time_onsite: 'Acepta presencia diaria',
   response_hours: 'Tiempo para estar en el sitio (horas)',
-  offered: 'Prestáis',
-  not_offered: 'No prestáis',
+  offered: 'Servicios que presta',
+  not_offered: 'Servicios que no presta',
   languages_frameworks: 'Lenguajes y frameworks',
   platforms: 'Plataformas',
   authorised_partner_of: 'Partner autorizado de',
@@ -26,7 +26,7 @@ const PROP_LABEL: Record<string, string> = {
   max_people_per_contract: 'Máx. personas por contrato',
   projects: 'Proyectos',
   min_hourly_rate_eur: 'Tarifa mínima por hora',
-  min_contract_eur: 'Contrato mínimo que os interesa',
+  min_contract_eur: 'Importe mínimo de contrato',
   joint_bids: 'Iría en UTE',
   annual_turnover_eur: 'Volumen anual de negocios',
   net_worth_eur: 'Patrimonio neto',
@@ -138,7 +138,7 @@ function Tags({ value, onChange, placeholder }: { value: string[]; onChange: (v:
       <input
         className="min-w-32 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none"
         value={draft}
-        placeholder={placeholder ?? 'Escribid y pulsad Enter'}
+        placeholder={placeholder ?? 'Escribir y pulsar Intro'}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ',') {
@@ -313,7 +313,7 @@ function QuestionCard({ q, live }: { q: Question; live: boolean }) {
           · {q.tenders.length === 1 ? 'una licitación espera' : `${q.tenders.length} licitaciones esperan`}
         </span>
       </div>
-      {q.known && <p className="mb-2 text-xs text-muted-foreground">Ya sabemos algo de este tema; para decidir, Licita necesita un detalle más.</p>}
+      {q.known && <p className="mb-2 text-xs text-muted-foreground">Licita ya tiene información sobre este tema; para decidir necesita un detalle más.</p>}
       <ul className="mb-3 space-y-1">
         {q.tenders.map((n) => (
           <li key={n}>
@@ -333,7 +333,7 @@ function QuestionCard({ q, live }: { q: Question; live: boolean }) {
       <div className="mt-3 flex gap-2">
         <Textarea
           className="min-h-10"
-          placeholder={live ? 'Responded con vuestras palabras…' : 'En la demo pública las respuestas están desactivadas (cada una llama a un modelo).'}
+          placeholder={live ? 'Escribir la respuesta…' : 'En la demo pública las respuestas están desactivadas (cada una llama a un modelo).'}
           value={text}
           disabled={!live}
           onChange={(e) => setText(e.target.value)}
@@ -372,17 +372,17 @@ export function ProfileChat({ c }: { c: Company }) {
     <Card className="flex flex-col overflow-hidden">
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
         <MessageSquare className="size-4 text-primary" />
-        <span className="text-sm font-semibold">Cuéntale a Licita</span>
+        <span className="text-sm font-semibold">Información para Licita</span>
         {!c.live && <Badge className="ml-auto bg-muted text-muted-foreground">demo</Badge>}
       </div>
       <div className="space-y-3 p-4 text-sm">
         <div className="max-w-[92%] rounded-2xl bg-muted px-3 py-2">
-          Hola. Cuanto mejor conozca a {c.name.split(',')[0]}, más precisa será la búsqueda.{' '}
-          {open.length ? `Tengo ${open.length} pregunta${open.length === 1 ? '' : 's'} pendiente${open.length === 1 ? '' : 's'}: os las dejo aquí abajo.` : 'Ahora mismo no tengo preguntas pendientes.'}
+          Cuanta más información tenga Licita sobre {c.name.split(',')[0]}, más precisa será la búsqueda.{' '}
+          {open.length ? `Hay ${open.length} pregunta${open.length === 1 ? '' : 's'} pendiente${open.length === 1 ? '' : 's'}, a continuación.` : 'No hay preguntas pendientes.'}
         </div>
         {!c.live && (
           <p className="rounded-lg bg-question-soft px-3 py-2 text-xs text-question">
-            En la demo pública el chat no llama a ningún modelo. Podéis editar cualquier dato directamente en las tarjetas.
+            En la demo pública el chat no llama a ningún modelo. Los datos pueden editarse directamente en cada tarjeta.
           </p>
         )}
       </div>
@@ -395,6 +395,14 @@ export function ProfileChat({ c }: { c: Company }) {
 export function ProfilePage() {
   const { data: c, error } = useLoad(api.company)
   const [edit, setEdit] = useState<FactKey | null>(null)
+  const [params, setParams] = useSearchParams()
+  const wanted = params.get('editar')
+  useEffect(() => {
+    if (!c || !wanted) return
+    const k = c.keys.find((x) => x.key === wanted)
+    if (k) setEdit(k)
+    setParams({}, { replace: true })
+  }, [c, wanted, setParams])
   if (error) return <p className="text-danger">{error}</p>
   if (!c)
     return (
@@ -441,7 +449,7 @@ export function ProfilePage() {
             </div>
           </div>
           <div className="w-full shrink-0 md:w-56">
-            <div className="text-xs text-muted-foreground">Lo que Licita sabe de vosotros</div>
+            <div className="text-xs text-muted-foreground">Conocimiento de la empresa</div>
             <div className="mt-1 text-2xl font-semibold tabular">
               {complete}/{c.keys.length}
             </div>
@@ -460,7 +468,7 @@ export function ProfilePage() {
               <Sparkles className="size-3.5 text-question" /> Sugerencias de Licita · {c.suggestions.length}
             </span>
           </SectionTitle>
-          <p className="-mt-1 mb-3 text-sm text-muted-foreground">Nacen de vuestros descartes. Nada cambia hasta que las aceptéis.</p>
+          <p className="-mt-1 mb-3 text-sm text-muted-foreground">Surgen de los motivos de descarte. El perfil no cambia hasta aceptarlas.</p>
           <div className="space-y-3">
             {c.suggestions.map((s) => (
               <SuggestionCard key={s.id} s={s} k={byKey[s.key]} />
@@ -485,7 +493,7 @@ export function ProfilePage() {
                   </Button>
                 </div>
                 <div className="mt-3 flex-1">
-                  {k.fact ? <FactValue value={k.fact.value} /> : <Empty icon={<CircleHelp />} title="Aún no lo sabemos">Licita lo preguntará cuando una licitación lo necesite, o podéis rellenarlo ya.</Empty>}
+                  {k.fact ? <FactValue value={k.fact.value} /> : <Empty icon={<CircleHelp />} title="Sin información todavía">Licita lo preguntará cuando una licitación lo necesite. También puede completarse ahora.</Empty>}
                 </div>
                 {k.fact && (
                   <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground">

@@ -194,14 +194,14 @@ function Summary({ e, base, events }: { e: JobEvent; base: string; events: JobEv
           <Funnel
             steps={[
               { label: 'Licitaciones abiertas en la Plataforma', n: rules.open },
-              { label: 'De vuestro sector (CPV)', n: rules.sector ?? 0 },
-              { label: 'Pasan vuestras reglas', n: rules.candidates ?? 0 },
+              { label: 'Del sector de la empresa (CPV)', n: rules.sector ?? 0 },
+              { label: 'Cumplen las reglas del perfil', n: rules.candidates ?? 0 },
               { label: 'Pliegos leídos por Licita', n: analysed },
-              { label: 'Candidatas para vosotros', n: c.candidate ?? 0, tone: 'bg-candidate/30' },
+              { label: 'Candidatas', n: c.candidate ?? 0, tone: 'bg-candidate/30' },
             ]}
           />
           <p className="mt-2 text-xs text-muted-foreground">
-            De {rules.open.toLocaleString('es-ES', { useGrouping: 'always' })} licitaciones abiertas, solo tenéis que leer {c.candidate ?? 0}. Cada descarte lleva su cláusula.
+            De {rules.open.toLocaleString('es-ES', { useGrouping: 'always' })} licitaciones abiertas, quedan {c.candidate ?? 0} por revisar. Cada descarte lleva su cláusula.
           </p>
         </div>
       )}
@@ -209,13 +209,13 @@ function Summary({ e, base, events }: { e: JobEvent; base: string; events: JobEv
         {(['candidate', 'needs_info', 'discarded'] as Status[]).map((k) => (
           <div key={k} className={cn('rounded-lg px-3 py-2', STATUS[k].soft)}>
             <div className={cn('text-2xl font-semibold tabular', STATUS[k].text)}>{c[k] ?? 0}</div>
-            <div className="text-xs text-muted-foreground">{k === 'candidate' ? 'candidatas' : k === 'needs_info' ? 'preguntas para vosotros' : 'descartadas con cita'}</div>
+            <div className="text-xs text-muted-foreground">{k === 'candidate' ? 'candidatas' : k === 'needs_info' ? 'datos pendientes' : 'descartadas con cita'}</div>
           </div>
         ))}
       </div>
-      {!!e.pending && <p className="mt-3 text-xs text-muted-foreground">{e.pending} licitaciones más pasan vuestras reglas y esperan a que se descarguen sus pliegos.</p>}
+      {!!e.pending && <p className="mt-3 text-xs text-muted-foreground">{e.pending} licitaciones más cumplen las reglas y están pendientes de la descarga de sus pliegos.</p>}
       <Button asChild variant="primary" size="sm" className="mt-3">
-        <Link to={base}>Ver mis licitaciones</Link>
+        <Link to={base}>Ver licitaciones</Link>
       </Button>
     </motion.div>
   )
@@ -236,7 +236,7 @@ export function SearchButton({ size = 'md', className, onStart }: { size?: 'sm' 
       disabled={running}
     >
       {running ? <Loader2 className="animate-spin" /> : <Radar />}
-      {running ? (p.total ? `Analizando ${p.done}/${p.total}` : 'Buscando…') : 'Búscame licitaciones'}
+      {running ? (p.total ? `Analizando ${p.done}/${p.total}` : 'Buscando…') : 'Buscar licitaciones'}
       {running && p.total > 0 && <span className="absolute bottom-0 left-0 h-0.5 bg-primary-foreground/60 transition-all" style={{ width: `${(p.done / p.total) * 100}%` }} />}
     </Button>
   )

@@ -26,7 +26,7 @@ import type { TenderDetail } from '@/lib/types'
 const DEMOS = [
   { n: '20967809', label: 'Traducción automática para la web de Calp', hint: 'una que encaja' },
   { n: '20836815', label: 'Data Driven para la Zona Franca', hint: 'una que no' },
-  { n: '20967453', label: 'Licencias IBM para IBERMUTUA', hint: 'parece vuestra, pero no' },
+  { n: '20967453', label: 'Licencias IBM para IBERMUTUA', hint: 'parece encajar, pero no' },
 ]
 
 function nodeDetail(node: string, d: Record<string, unknown>): string {
@@ -86,7 +86,7 @@ function Demo() {
   return (
     <Card className="overflow-hidden shadow-pop">
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-4 py-3">
-        <span className="mr-1 text-xs font-medium text-muted-foreground">Elegid una licitación real:</span>
+        <span className="mr-1 text-xs font-medium text-muted-foreground">Licitaciones reales:</span>
         {DEMOS.map((d) => (
           <button
             key={d.n}
@@ -171,7 +171,7 @@ function Demo() {
                 <div className="rounded-2xl bg-muted p-4">
                   <Gavel className="size-6" />
                 </div>
-                {running ? 'Leyendo los pliegos…' : 'Pulsad «Analizar» para ver cómo Licita decide, con la cláusula que lo justifica.'}
+                {running ? 'Leyendo los pliegos…' : '«Analizar» muestra cómo decide Licita, con la cláusula que lo justifica.'}
                 <span className="text-[11px]">Reproducción de un análisis real ya guardado: sin coste.</span>
               </motion.div>
             )}
@@ -216,11 +216,11 @@ function PliegoPage() {
 
 const STEPS = [
   { icon: Radar, title: 'Lee cada mañana la Plataforma', text: 'Miles de licitaciones nuevas o actualizadas del sector público, sin que nadie las busque a mano.' },
-  { icon: Filter, title: 'Filtra con vuestras reglas', text: 'CPV, importe, plazo y zona se deciden por código, al instante y sin coste.' },
+  { icon: Filter, title: 'Aplica las reglas de la empresa', text: 'CPV, importe, plazo y zona se deciden por código, al instante y sin coste.' },
   { icon: FileText, title: 'Lee los pliegos', text: 'PDFs de cien páginas, con tablas, sellos y casillas marcadas. Busca lo que importa en cada uno.' },
   { icon: ScanSearch, title: 'Extrae con citas', text: 'Presupuesto, solvencia, certificaciones, personal, criterios: cada dato con su página y su frase.' },
-  { icon: ShieldCheck, title: 'Comprueba vuestro perfil', text: 'Requisito a requisito, frente a lo que sabe de vuestra empresa. Si falta un dato, os lo pregunta.' },
-  { icon: Sparkles, title: 'Decide y os lo explica', text: 'Razones a favor y en contra. Solo descarta con prueba: ante la duda, os la deja como candidata.' },
+  { icon: ShieldCheck, title: 'Comprueba el perfil', text: 'Requisito a requisito, frente a lo que sabe de la empresa. Si falta un dato, lo pregunta.' },
+  { icon: Sparkles, title: 'Decide y lo explica', text: 'Razones a favor y en contra. Solo descarta con prueba: ante la duda, la mantiene como candidata.' },
 ]
 
 export default function Landing() {
@@ -263,10 +263,10 @@ export default function Landing() {
               <span className="size-1.5 rounded-full bg-seal" /> Licitaciones públicas para pymes
             </Badge>
             <h1 className="text-4xl leading-[1.08] font-semibold tracking-tight text-balance md:text-[56px]">
-              Las licitaciones que podéis ganar, <span className="text-primary">con la cláusula que lo demuestra.</span>
+              Las licitaciones que su empresa puede ganar, <span className="text-primary">con la cláusula que lo demuestra.</span>
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
-              Licita lee cada día la Plataforma de Contratación del Sector Público, analiza los pliegos y os dice qué presentar y por qué. Sin horas perdidas en PDFs de cien páginas.
+              Licita lee cada día la Plataforma de Contratación del Sector Público, analiza los pliegos e indica a qué presentarse y por qué. Sin horas perdidas en PDFs de cien páginas.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild variant="primary" size="lg">
@@ -307,7 +307,7 @@ export default function Landing() {
 
       <section id="demo" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16">
         <div className="mb-8 max-w-2xl">
-          <h2 className="text-3xl font-semibold tracking-tight">Miradlo trabajar</h2>
+          <h2 className="text-3xl font-semibold tracking-tight">Licita en funcionamiento</h2>
           <p className="mt-2 text-muted-foreground">Tres licitaciones reales de noviembre de 2026, analizadas para una consultora de software y datos de Barcelona.</p>
         </div>
         <Demo />
@@ -352,8 +352,8 @@ export default function Landing() {
         </div>
         <Card className="mt-10 flex flex-col items-start gap-4 bg-brand p-8 text-background md:flex-row md:items-center">
           <div className="flex-1">
-            <h3 className="text-xl font-semibold">Entrad como una empresa de verdad</h3>
-            <p className="mt-1 text-sm opacity-75">Portal, búsqueda en segundo plano, pliegos con la cita resaltada, papelera y perfil que aprende de vuestros descartes.</p>
+            <h3 className="text-xl font-semibold">El portal de una empresa, por dentro</h3>
+            <p className="mt-1 text-sm opacity-75">Portal, búsqueda en segundo plano, pliegos con la cita resaltada, papelera y un perfil que aprende de cada descarte.</p>
           </div>
           <Button asChild variant="secondary" size="lg">
             <Link to="/entrar">

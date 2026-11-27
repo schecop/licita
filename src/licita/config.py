@@ -41,7 +41,7 @@ class PlacspConfig(_Strict):
     db_path: Path = Path("data/licita.db")
     throttle_seconds: float = Field(default=2.0, ge=1.0)
     max_pages: int = Field(default=20, ge=1)
-    # pages the web's «Búscame licitaciones» may read: the newest only (a weekday is ~7 pages of
+    # pages the web's «Buscar licitaciones» may read: the newest only (a weekday is ~7 pages of
     # ~15 MB); a full catch-up is `licita ingest`, run on purpose
     search_max_pages: int = Field(default=3, ge=1)
     # largest share of open tenders allowed to miss each field before the audit warns

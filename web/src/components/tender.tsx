@@ -18,7 +18,6 @@ import {
 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from 'recharts'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import {
@@ -31,7 +30,6 @@ import {
   STAGE_LABEL,
   STATUS,
   VERDICT,
-  awardCriteria,
   dateTime,
   daysLabel,
   daysUntil,
@@ -193,14 +191,14 @@ export function DiscardDialog({ t, open, onOpenChange, onDone }: { t: Pick<Tende
       } else {
         const r = await api.feedback(t.number, reason, text, 'trash')
         if (r.suggestion) {
-          toast.success('Movida a la papelera. Licita propone actualizar vuestro perfil', {
-            description: 'Revisad la propuesta en Empresa → Sugerencias.',
+          toast.success('Movida a la papelera. Licita propone una actualización del perfil', {
+            description: 'La propuesta está en Empresa → Sugerencias.',
             icon: <Lightbulb className="size-4" />,
             action: undo,
             duration: 10_000,
           })
         } else {
-          toast('Movida a la papelera, con vuestro motivo', { icon: <Check className="size-4" />, action: undo, duration: 10_000 })
+          toast('Movida a la papelera con su motivo', { icon: <Check className="size-4" />, action: undo, duration: 10_000 })
         }
       }
       invalidate()
@@ -215,7 +213,7 @@ export function DiscardDialog({ t, open, onOpenChange, onDone }: { t: Pick<Tende
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="¿Por qué la descartáis?" description="Va a la papelera 30 días. Vuestro motivo enseña a Licita qué no os interesa; nada cambia en vuestro perfil sin que lo aceptéis.">
+      <DialogContent title="Motivo del descarte" description="La licitación se conserva 30 días en la papelera. El motivo ayuda a Licita a afinar las próximas búsquedas; el perfil no cambia sin aceptación expresa.">
         <p className="mb-3 truncate rounded-lg bg-muted px-3 py-2 text-sm" title={t.title}>
           {t.title}
         </p>
@@ -237,7 +235,7 @@ export function DiscardDialog({ t, open, onOpenChange, onDone }: { t: Pick<Tende
             </button>
           ))}
         </div>
-        <Textarea className="mt-3" placeholder="Algo más que debamos saber (opcional)" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
+        <Textarea className="mt-3" placeholder="Detalle adicional (opcional)" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => void send(true)}>
             Descartar sin motivo
@@ -330,7 +328,7 @@ export function DecisionCard({ d, className }: { d: TenderDetail; className?: st
         {verdict === 'doubtful' && <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">{v.hint}.</p>}
         {o.status === 'needs_info' && (
           <p className="rounded-lg bg-question-soft px-3 py-2 text-sm text-question">
-            Para decidir, Licita necesita saber: {o.needs_info.map((x) => KEY_LABEL[typeof x === 'string' ? x : x.key] ?? (typeof x === 'string' ? x : x.key)).join(', ')}. Respondedlo en Perfil.
+            Para decidir, Licita necesita saber: {o.needs_info.map((x) => KEY_LABEL[typeof x === 'string' ? x : x.key] ?? (typeof x === 'string' ? x : x.key)).join(', ')}. Puede responderse en Empresa.
           </p>
         )}
       </div>
@@ -501,7 +499,7 @@ export function Requirements({ items, by }: { items: Requirement[]; by?: string 
   if (!items.length)
     return (
       <p className="text-sm text-muted-foreground">
-        {by === 'rules' ? 'Las reglas del perfil la descartaron antes de leer los pliegos.' : 'Los pliegos no exigen solvencia ni certificaciones que comprobar frente a vuestro perfil.'}
+        {by === 'rules' ? 'Las reglas del perfil la descartaron antes de leer los pliegos.' : 'Los pliegos no exigen solvencia ni certificaciones que comprobar frente al perfil.'}
       </p>
     )
   return (
@@ -530,43 +528,6 @@ export function Requirements({ items, by }: { items: Requirement[]; by?: string 
   )
 }
 
-
-export function AwardChart({ d, height = 180 }: { d: TenderDetail; height?: number }) {
-  const data = awardCriteria(d.fields.award_criteria?.value)
-  if (!data.length) return <p className="text-sm text-muted-foreground">Los pliegos no ponderan los criterios.</p>
-  return (
-    <div>
-      <div style={{ height: Math.max(height, data.length * 34) }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ left: 0, right: 24, top: 4, bottom: 4 }}>
-            <XAxis type="number" hide domain={[0, 'dataMax']} />
-            <YAxis type="category" dataKey="name" hide />
-            <RTooltip cursor={{ fill: 'var(--muted)' }} contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 12 }} formatter={(v) => [`${String(v)} puntos`, 'Peso']} />
-            <Bar dataKey="weight" radius={[0, 6, 6, 0]} barSize={16} label={{ position: 'right', fontSize: 12, fill: 'var(--foreground)' }}>
-              {data.map((x, i) => (
-                <Cell key={i} fill={/precio|econ[oó]mic|oferta econ/i.test(x.name) ? 'var(--primary)' : 'var(--seal)'} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-      <ul className="mt-2 space-y-1 text-[13px]">
-        {data.map((x) => (
-          <li key={x.name} className="flex gap-2">
-            <span className={cn('mt-1.5 size-2 shrink-0 rounded-sm', /precio|econ[oó]mic|oferta econ/i.test(x.name) ? 'bg-primary' : 'bg-seal')} />
-            <span className="flex-1">{x.name}</span>
-            <span className="font-medium tabular">{x.weight}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 flex items-center gap-3 text-[11px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-primary" /> precio</span>
-        <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-seal" /> otros criterios</span>
-        <CiteButton c={d.fields.award_criteria?.citation ?? null} />
-      </p>
-    </div>
-  )
-}
 
 // --- history and notes ---------------------------------------------------------------------------
 

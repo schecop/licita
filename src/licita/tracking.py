@@ -146,8 +146,8 @@ def suggest(
         return (
             "services.lines",
             value,
-            f"Descartada por no ser vuestra actividad. Licita propone añadir a «servicios que no "
-            f"prestáis»: «{what}». Podéis resumirlo antes de aceptar.",
+            f"Descartada por estar fuera de la actividad de la empresa. Licita propone añadir a "
+            f"«servicios que no presta»: «{what}». El texto puede resumirse antes de aceptar.",
         )
     if (
         reason == "presupuesto"
@@ -166,7 +166,7 @@ def suggest(
             "commercial.terms",
             value,
             f"Descartada por presupuesto ({tender.budget_eur:,.0f} €). Licita propone fijar el "
-            f"contrato mínimo que os interesa en {value['min_contract_eur']:,} € (sin IVA).",
+            f"importe mínimo de contrato en {value['min_contract_eur']:,} € (sin IVA).",
         )
     if reason == "zona":
         value = current("delivery.onsite")
@@ -176,8 +176,8 @@ def suggest(
         return (
             "delivery.onsite",
             value,
-            f"Descartada por la zona{where}. Revisad en qué provincias podéis dar servicio "
-            "presencial y si aceptáis presencia diaria.",
+            f"Descartada por la zona{where}. Conviene revisar en qué provincias se puede dar "
+            "servicio presencial y si se acepta presencia diaria.",
         )
     return None
 

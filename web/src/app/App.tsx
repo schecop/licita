@@ -21,18 +21,16 @@ import {
   XCircle,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { JobIndicator, SearchButton } from '@/components/agent'
 import { ThemeToggle, UserMenu } from '@/components/chrome'
 import { Logo } from '@/components/Logo'
 import { useTenderWorkspace } from '@/components/pages'
-import { PdfViewer } from '@/components/PdfViewer'
 import { QuestionCard } from '@/components/profile'
 import {
   Appear,
-  AwardChart,
   CitationContext,
   DecisionCard,
   DeadlinePill,
@@ -52,11 +50,19 @@ import {
 } from '@/components/tender'
 import { Button, Card, Dialog, DialogContent, Empty, Input, Kbd, SectionTitle, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, cn } from '@/components/ui'
 import { api } from '@/lib/api'
-import { STAGE_LABEL, VERDICT, date, dateTime, daysUntil, greeting, moneyShort, rowReason, verdictOf, type Verdict } from '@/lib/format'
-import { getToday, invalidate, useHotkeys, useLoad } from '@/lib/hooks'
+import { KEY_LABEL, STAGE_LABEL, VERDICT, date, dateTime, daysUntil, greeting, moneyShort, rowReason, verdictOf, type Verdict } from '@/lib/format'
+import { getToday, invalidate, storageGet, storageSet, useHotkeys, useLoad } from '@/lib/hooks'
 import type { Stage, TenderRow } from '@/lib/types'
 
 export const BASE = '/app'
+
+// pdf.js (~1 MB) and recharts load only when a pliego or the criteria are on screen
+const PdfViewer = lazy(() => import('@/components/PdfViewer').then((m) => ({ default: m.PdfViewer })))
+const AwardChart = lazy(() => import('@/components/AwardChart'))
+
+function Loading({ what }: { what: string }) {
+  return <div className="p-6 text-sm text-muted-foreground">Cargando {what}…</div>
+}
 const FOLLOWED: Stage[] = ['interesa', 'preparando', 'presentada', 'ganada', 'perdida']
 
 // --- frame ---------------------------------------------------------------------------------------
@@ -152,9 +158,9 @@ type Filter = 'review' | 'all' | 'discarded'
 type Sort = 'deadline' | 'budget' | 'recent'
 
 const GROUPS: { id: Verdict[]; title: string }[] = [
-  { id: ['question'], title: 'Esperan una respuesta vuestra' },
+  { id: ['question'], title: 'Pendientes de un dato de la empresa' },
   { id: ['fits'], title: 'Encajan' },
-  { id: ['doubtful'], title: 'Dudosas: revisadlas' },
+  { id: ['doubtful'], title: 'Dudosas: requieren revisión' },
   { id: ['proven', 'discarded'], title: 'Descartadas por Licita, con su cláusula' },
 ]
 
@@ -203,6 +209,53 @@ function Row({ t, active, onDiscard }: { t: TenderRow; active: boolean; onDiscar
         </Button>
       </div>
     </div>
+  )
+}
+
+/** Onboarding that never ends: the topics Licita does not know yet, one click from their editor.
+ * Hidden once every topic is complete, or for the session when dismissed. */
+function KnowYou() {
+  const { data: c } = useLoad(api.company)
+  const [hidden, setHidden] = useState(() => storageGet('licita.knowyou') === 'hidden')
+  if (!c?.keys || hidden) return null // a card must never take «Hoy» down
+  const missing = c.keys.filter((k) => k.fact?.status !== 'complete')
+  if (!missing.length) return null
+  const done = c.keys.length - missing.length
+  return (
+    <Card className="mb-6 flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
+      <div className="flex items-center gap-3">
+        <div className="relative size-12 shrink-0">
+          <svg viewBox="0 0 36 36" className="size-12 -rotate-90">
+            <circle cx="18" cy="18" r="15.5" fill="none" className="stroke-muted" strokeWidth="4" />
+            <circle cx="18" cy="18" r="15.5" fill="none" className="stroke-seal" strokeWidth="4" strokeDasharray={`${(done / c.keys.length) * 97.4} 97.4`} strokeLinecap="round" />
+          </svg>
+          <span className="absolute inset-0 flex items-center justify-center text-xs font-semibold tabular">
+            {done}/{c.keys.length}
+          </span>
+        </div>
+        <div>
+          <div className="text-sm font-semibold">Perfil completado: {done} de {c.keys.length} temas</div>
+          <div className="text-xs text-muted-foreground">Un perfil completo reduce las dudosas y las preguntas. Temas pendientes:</div>
+        </div>
+      </div>
+      <div className="flex flex-1 flex-wrap gap-1.5 sm:justify-end">
+        {missing.map((k) => (
+          <Link key={k.key} to={`${BASE}/empresa?editar=${k.key}`} className="rounded-full border border-border bg-card px-2.5 py-1 text-xs hover:border-primary/40 hover:text-primary">
+            + {KEY_LABEL[k.key] ?? k.key}
+          </Link>
+        ))}
+        <button
+          type="button"
+          onClick={() => {
+            storageSet('licita.knowyou', 'hidden')
+            setHidden(true)
+          }}
+          className="px-2 text-xs text-muted-foreground hover:text-foreground"
+        >
+          Más tarde
+        </button>
+      </div>
+    </Card>
   )
 }
 
@@ -263,26 +316,28 @@ export function Today() {
           <p className="mt-2 text-[15px] text-muted-foreground">
             {data ? (
               <>
-                Hoy tenéis <strong className="text-candidate">{fits} que encajan</strong>
+                Hoy hay <strong className="text-candidate">{fits} que encajan</strong>
                 {doubtful > 0 && <> y {doubtful} dudosas</>}
                 {questions > 0 && (
                   <>
-                    , <strong className="text-question">{questions} pregunta{questions === 1 ? '' : 's'}</strong> para vosotros
+                    , <strong className="text-question">{questions} pregunta{questions === 1 ? '' : 's'}</strong> pendiente{questions === 1 ? '' : 's'}
                   </>
                 )}
-                . {week.length ? `${week.length} cierran esta semana. ` : ''}He descartado {all.filter((t) => t.status === 'discarded').length} con su cláusula.
+                . {week.length ? `${week.length} cierran esta semana. ` : ''}Licita ha descartado {all.filter((t) => t.status === 'discarded').length} con su cláusula.
               </>
             ) : (
-              'Cargando vuestro resumen…'
+              'Cargando el resumen…'
             )}
           </p>
         </div>
       </div>
 
+      <KnowYou />
+
       <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-3">
         <Kpi icon={Sparkles} label="Candidatas" value={String(live.length)} hint={`${fits} encajan · ${doubtful} dudosas`} tone="text-candidate" />
         <Kpi icon={Euro} label="En juego" value={moneyShort(amount)} hint="presupuesto base, sin IVA" tone="text-primary" />
-        <Kpi icon={CalendarClock} label="Esta semana" value={String(week.length)} hint={week.length ? 'no lleguéis tarde' : 'ninguna urgente'} tone="text-danger" />
+        <Kpi icon={CalendarClock} label="Esta semana" value={String(week.length)} hint={week.length ? 'plazos próximos' : 'sin urgencias'} tone="text-danger" />
       </div>
 
       <Card className="overflow-hidden">
@@ -319,7 +374,7 @@ export function Today() {
         ) : !rows.length ? (
           <div className="p-6">
             <Empty icon={<InboxIcon />} title="Nada por aquí">
-              Lanzad una búsqueda para traer licitaciones nuevas.
+              Una búsqueda trae las licitaciones nuevas.
             </Empty>
           </div>
         ) : (
@@ -440,7 +495,11 @@ export function TenderPage() {
         <Skeleton className="hidden h-full min-h-96 lg:block" />
       </div>
     )
-  const pdf = <PdfViewer number={d.number} documents={d.documents} target={target} className="h-full" />
+  const pdf = (
+    <Suspense fallback={<Loading what="el pliego" />}>
+      <PdfViewer number={d.number} documents={d.documents} target={target} className="h-full" />
+    </Suspense>
+  )
   const showPdf = desktop || pane === 'pliego'
   return (
     <CitationContext.Provider
@@ -499,7 +558,9 @@ export function TenderPage() {
                 <Requirements items={d.requirements} by={d.decided_by} />
               </TabsContent>
               <TabsContent value="criterios" className="pt-4">
-                <AwardChart d={d} />
+                <Suspense fallback={<Loading what="los criterios" />}>
+                  <AwardChart d={d} />
+                </Suspense>
               </TabsContent>
               <TabsContent value="campos" className="pt-2">
                 <FieldList d={d} />
@@ -594,12 +655,12 @@ export function Tracking() {
   return (
     <Page wide>
       <h1 className="text-2xl font-semibold tracking-tight">Seguimiento</h1>
-      <p className="mt-1 mb-6 text-sm text-muted-foreground">Las licitaciones que habéis decidido estudiar, de «interesa» a la adjudicación. Arrastradlas de una columna a otra.</p>
+      <p className="mt-1 mb-6 text-sm text-muted-foreground">Licitaciones en estudio, de «interesa» a la adjudicación. Las tarjetas se mueven arrastrándolas entre columnas.</p>
       {loading && !data ? (
         <Skeleton className="h-72" />
       ) : !rows.length ? (
-        <Empty icon={<KanbanSquare />} title="Aún no seguís ninguna">
-          Abrid una candidata en <Link to={BASE} className="text-primary hover:underline">Hoy</Link> y marcadla como «Interesa»: aparecerá aquí.
+        <Empty icon={<KanbanSquare />} title="Ninguna licitación en seguimiento">
+          Una candidata marcada como «Interesa» en <Link to={BASE} className="text-primary hover:underline">Hoy</Link> aparece aquí.
         </Empty>
       ) : (
         <div className="grid gap-6 xl:grid-cols-[1fr_280px]">
@@ -634,7 +695,7 @@ export function Tracking() {
                       {items.map((t) => (
                         <BoardCard key={t.number} t={t} />
                       ))}
-                      {!items.length && <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Arrastrad aquí</div>}
+                      {!items.length && <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Soltar aquí</div>}
                     </div>
                   </div>
                 )
@@ -695,15 +756,15 @@ export function Questions() {
   const { data, loading } = useLoad(api.questions)
   return (
     <Page>
-      <h1 className="text-2xl font-semibold tracking-tight">Preguntas para vosotros</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Preguntas pendientes</h1>
       <p className="mt-1 mb-6 text-sm text-muted-foreground">
-        Cuando a Licita le falta un dato de la empresa para decidir, no se lo inventa: os lo pregunta. Cada respuesta sirve para todas las licitaciones que esperan.
+        Cuando a Licita le falta un dato de la empresa para decidir, no lo supone: lo pregunta. Cada respuesta sirve para todas las licitaciones que la esperan.
       </p>
       {loading && !data ? (
         <Skeleton className="h-40" />
       ) : !data?.questions.length ? (
         <Empty icon={<CircleHelp />} title="No hay preguntas pendientes">
-          Ninguna licitación espera un dato vuestro ahora mismo.
+          Ninguna licitación espera un dato de la empresa.
         </Empty>
       ) : (
         <div className="space-y-3">
