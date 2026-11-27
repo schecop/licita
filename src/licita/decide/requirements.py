@@ -26,6 +26,11 @@ liability insurance of 75.000 €, a positive net worth, a list of works with no
   match, because "ENS (RD 311/2022)" carries a number that is not a certification's.
 - Other certifications with a number (ISO 9001, ISO/IEC 27001) are matched by that number; without
   one they are open.
+- Each certification cites its own line (`cert_citation`): the `certifications` field is a list
+  with one citation, its first item's, and until 26 Nov every certification check carried it, so
+  a code no-go on ISO 45001 quoted the ENS sentence (FAILURES.md). The line is looked for in the
+  cited chunk (a block, with small-to-big); a certification whose line is not there has no
+  citation, and its fail is open: a no-go never discards without the clause that names it.
 - Classification: only `required` is a requirement (open, since the company has none); the
   extraction tells it from `alternative`, the usual case for services (23 Nov).
 
@@ -43,6 +48,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 
+from licita.documents.chunk import Chunk
 from licita.extract.citations import Citation, FieldResult
 from licita.extract.solvency import classification_status, classification_text, requirements_of
 from licita.placsp.feed import Tender
@@ -202,6 +208,80 @@ def _ens_level(text: str | None) -> int | None:
     return max(levels) if levels else None
 
 
+# a certification's identifier in a line: "62443-3-3" is not "62443-4-1" (for the citation only;
+# the held/not-held match stays on the 4-5 digit number, `_numbers`)
+_IDS = re.compile(r"\d{4,5}(?:-\d+)*")
+# words that name no certification in particular
+_WEAK = {
+    "certificacion", "certificaciones", "certificado", "certificados", "nivel", "categoria",
+    "minimo", "como", "sistema", "gestion", "coordinada", "por", "del", "los", "las", "con",
+    "para", "una", "que", "conformidad", "vigor",
+}  # fmt: skip
+# a line that asks for something, preferred over one that only mentions the certification
+_ASKS = re.compile(r"certific|acredit|posesion|exig|dispon|deber|requisit")
+QUOTE_MAX = 400
+# an upper-level bullet, the en dash included (Word writes it as a bullet)
+_BULLET = re.compile(r"[▪■•●·◦➢►✓–\-]\s")  # noqa: RUF001
+
+
+def _names(piece: str, cert: str) -> bool:
+    """Does this line name this certification?"""
+    f = fold(piece)
+    if _is_ens(cert):
+        return "esquema nacional de seguridad" in f or bool(re.search(r"\bens\b", f))
+    ids = set(_IDS.findall(cert))
+    if ids:
+        return ids <= set(_IDS.findall(f))
+    words = [w for w in re.findall(r"[a-z0-9]+", fold(cert)) if len(w) >= 3 and w not in _WEAK]
+    found = sum(bool(re.search(rf"\b{re.escape(w)}\b", f)) for w in words)
+    return bool(words) and found >= max(min(2, len(words)), (len(words) + 1) // 2)
+
+
+def _pieces(text: str) -> list[str]:
+    """The lines and sentences of a chunk, verbatim (a quote must be a part of the chunk)."""
+    out = []
+    for p in re.split(r"\n+|(?<=[.;])\s+(?=\S)", text):
+        p = p.strip()
+        if len(p) > QUOTE_MAX:  # a long sentence: its clause that names the certification
+            out += [c.strip() for c in re.split(r"(?<=[,:])\s+", p) if c.strip()]
+        if p:
+            out.append(p)
+    return out
+
+
+def _cut(text: str, n: int = 160) -> str:
+    """The start of a line, at a word boundary (a prefix, so still verbatim)."""
+    return text if len(text) <= n else text[: text.rfind(" ", 0, n)].rstrip(" ,;:")
+
+
+def cert_citation(
+    cert: str, field: Citation | None, chunks: Mapping[str, Chunk] | None = None
+) -> Citation | None:
+    """The line of the cited chunk that names this certification, with its page; None if the
+    chunk has no such line. Without the chunks, the field's own quote is the only text."""
+    if field is None:
+        return None
+    chunk = (chunks or {}).get(field.chunk_id)
+    text = chunk.text if chunk is not None else field.quote
+    pieces = _pieces(text)
+    naming = [i for i, p in enumerate(pieces) if _names(p, cert) and len(p) <= QUOTE_MAX]
+    if not naming:
+        return None
+    asks = [i for i in naming if _ASKS.search(fold(pieces[i]))]
+    i = (asks or naming)[0]  # in reading order: the first line that asks for it
+    quote = pieces[i]
+    if not asks:  # a bare list item ("o  ISO 45001."): the line that asks for the list, then it
+        before = [pieces[j] for j in range(i - 1, max(i - 10, -1), -1)]
+        asking = [p for p in before if _ASKS.search(fold(p))]
+        # the list's own heading is the nearest upper-level bullet ("▪ Certificaciones en
+        # vigor ..."), not a later remark in the same paragraph
+        lead = next((p for p in asking if _BULLET.match(p)), asking[0] if asking else None)
+        if lead is not None:
+            quote = f"{_cut(lead)} … {quote}"
+    page = chunk.page_of(quote) if chunk is not None else field.page
+    return Citation(field.chunk_id, field.doc, page, quote)
+
+
 def _ens(cert: str, held: str | None, citation: Citation | None) -> Requirement:
     name, need, have = f"certification {cert}", _ens_level(cert), _ens_level(held)
     if need is None:
@@ -222,7 +302,10 @@ def unestablished(fields: Mapping[str, FieldResult]) -> list[str]:
 
 
 def check_requirements(
-    fields: Mapping[str, FieldResult], p: CompanyProfile, tender: Tender | None = None
+    fields: Mapping[str, FieldResult],
+    p: CompanyProfile,
+    tender: Tender | None = None,
+    chunks: Mapping[str, Chunk] | None = None,
 ) -> list[Requirement]:
     s = p.solvency
     out: list[Requirement] = []
@@ -237,14 +320,18 @@ def check_requirements(
         held = set().union(*(_numbers(c) for c in s.certifications))
         for cert in certs.value:
             name, numbers = f"certification {cert}", _numbers(str(cert))
+            cite = cert_citation(str(cert), certs.citation, chunks)
             if _is_ens(str(cert)):
-                out.append(_ens(str(cert), s.ens_level, certs.citation))
+                r = _ens(str(cert), s.ens_level, cite)
             elif not numbers:
-                out.append(Requirement(name, "open", f"requires {cert}", certs.citation))
+                r = Requirement(name, "open", f"requires {cert}", cite)
             elif numbers <= held:
-                out.append(Requirement(name, "pass", f"requires {cert}: held", certs.citation))
+                r = Requirement(name, "pass", f"requires {cert}: held", cite)
             else:
-                out.append(Requirement(name, "fail", f"requires {cert}: not held", certs.citation))
+                r = Requirement(name, "fail", f"requires {cert}: not held", cite)
+            if r.verdict == "fail" and cite is None:  # no clause names it: it cannot discard
+                r = Requirement(name, "open", r.reason + " (no clause found that names it)", None)
+            out.append(r)
 
     # only a required classification is a requirement: one accepted instead of solvency is not
     c = fields.get("classification")

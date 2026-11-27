@@ -4,7 +4,7 @@ from pathlib import Path
 
 from licita.decide.requirements import check_requirements
 from licita.documents.chunk import Chunk
-from licita.extract.citations import check_field, quote_in
+from licita.extract.citations import FieldResult, check_field, quote_in
 from licita.placsp.feed import FeedPage
 from licita.profile import load_profile
 
@@ -63,18 +63,38 @@ def test_an_explicit_status_overrides_what_the_nulls_say() -> None:
     assert check("not_required", None, quote="no se exige nada") == "bad_quote"
 
 
+# a certification clause: each check cites the line that names its certification (26 Nov)
+CERTS_TEXT = (
+    "Se exigirán las certificaciones ISO 14001, ENS categoría MEDIA, ENS categoría ALTA, "
+    "Esquema Nacional de Seguridad y ENS (RD 311/2022) categoría BÁSICA."
+)
+CERT_CHUNKS = {"PCAP:p3:0": Chunk("PCAP:p3:0", "PCAP", 3, CERTS_TEXT)}
+
+
+def _cert_fields(*certs: str) -> dict[str, FieldResult]:
+    raw = {
+        "value": list(certs),
+        "chunk_id": "PCAP:p3:0",
+        "quote": "Se exigirán las certificaciones",
+    }
+    return {"certifications": check_field("certifications", raw, CERT_CHUNKS)}
+
+
 def test_a_certification_the_company_lacks_is_a_plain_fail() -> None:
-    raw = {"value": ["ISO 14001"], "chunk_id": "PCAP:p2:0", "quote": "volumen anual de negocios"}
-    fields = {"certifications": check_field("certifications", raw, CHUNKS)}
-    [req] = check_requirements(fields, load_profile(Path("data/company/profile.yaml")))
+    fields = _cert_fields("ISO 14001")
+    [req] = check_requirements(
+        fields, load_profile(Path("data/company/profile.yaml")), None, CERT_CHUNKS
+    )
     assert (req.verdict, req.name) == ("fail", "certification ISO 14001")
+    assert req.citation is not None and "ISO 14001" in req.citation.quote
 
 
 def _certs(*certs: str) -> dict[str, str]:
-    raw = {"value": list(certs), "chunk_id": "PCAP:p2:0", "quote": "volumen anual de negocios"}
-    fields = {"certifications": check_field("certifications", raw, CHUNKS)}
     profile = load_profile(Path("data/company/profile.yaml"))  # ENS medio
-    return {r.name: r.verdict for r in check_requirements(fields, profile)}
+    return {
+        r.name: r.verdict
+        for r in check_requirements(_cert_fields(*certs), profile, None, CERT_CHUNKS)
+    }
 
 
 def test_ens_is_compared_by_category() -> None:

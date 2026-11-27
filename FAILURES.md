@@ -4,7 +4,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 
 **Classes:** ingestion · PDF parsing · retrieval · extraction · rules · model · labels · front
 
-**Summary by class:** ingestion 4 · rules 8 · PDF parsing 4 · extraction 8 · model 5 · labels 2 · front 3
+**Summary by class:** ingestion 4 · rules 9 · PDF parsing 4 · extraction 8 · model 5 · labels 2 · front 3
 
 <!-- Template:
 ## YYYY-MM-DD · <short title>
@@ -14,6 +14,13 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Fix:**
 - **Regression test / eval case:**
 -->
+
+## 2026-11-26 · Every certification check cited the first certification's clause, code no-gos included
+- **Symptom:** in 20958050 the check "Red Nacional de SOC (RNS) … nivel PLATA" (open) cited the ENS sentence ("Certificación de conformidad con el Esquema Nacional de Seguridad…"), not the RNS one. Worse, 20958054 was **discarded by code** on six failed certifications (ISO 45001, ISO 14001, IEC 62443-3-3/-4-1/-4-2, ISO/IEC 33000), each citing the ENS sentence: a no-go whose quote does not contain what it says the company fails, against rule 1. Same pattern in 20957685, 20957310, 20571167 (5 of the 20 analyses).
+- **Found by:** a Claude session answering a consultant's question through the new MCP server (`get_tender`): it compared the requirement's citation with the decision's and saw they disagreed.
+- **Root cause (rules):** `certifications` is a list field with one citation for the whole field (the quote of its first item), and `check_requirements` gives every per-certification requirement that same `certs.citation`. The decisions held (the model cites its own clauses; 20958054's certifications are all mandatory, the "o" before each is Word's second-level bullet, as the label says), so no eval number moved; only the citation a reader checks was wrong.
+- **Fix ($0, code only):** `cert_citation` (`licita.decide.requirements`) gives each certification its own quote: the line of the cited chunk that names it (its identifier, `62443-3-3` told from `62443-4-1`; ENS by name; otherwise most of its words), preferring a line that asks for it, with that line's page. A bare list item ("o  ISO 45001.") is quoted under the bullet that asks for the list ("▪ Certificaciones en vigor … … o ISO 45001."), an ellipsis quote that `quote_in` checks. Only the cited chunk is searched, not the whole pliego, where a certification also appears in award criteria. No line found: no citation, and a `fail` becomes `open` (a no-go never discards without the clause that names it). The graph passes its chunks; `scripts/requirements_replay.py` rebuilds them from the pliegos, flags any certification quote that does not name its certification, and with `--write` rewrites only analyses whose verdicts did not move. Result on the 20: verdicts unchanged (fail 8, open 23, pass 24), quotes not naming their certification 12 → 0, 18 citations rewritten, `licita eval --split all` identical (gate passed, 85%, 3 false candidates). Backup: `runs/analyses-2026-11-26-pre-cert-cites/`. Two things the right quote now shows: in 20571167 ISO/IEC 27001 is a framework the experience must cover, not a required certification (an extraction misread, harmless: pass); in 20957310 ISO 9001 is not in the cited block (pass, now uncited).
+- **Regression test / eval case:** `tests/test_cert_citations.py` (own line and page per certification, list item under its bullet, 62443 parts told apart, an unfound clause cannot discard, field quote as fallback); `test_a_certification_the_company_lacks_is_a_plain_fail` and `test_ens_is_compared_by_category` (tests/test_citations.py) rewritten to cite a clause that names the certifications, since they used the failure's own pattern; the replay's BAD check over the saved analyses.
 
 ## 2026-11-26 · The web asked the company four questions no tender was waiting for
 - **Symptom:** «Preguntas» showed 4 open questions (staff profiles, tech stack, projects, on-site work) on topics the profile showed as complete, while the inbox counted 0 questions; three screens contradicted each other.

@@ -245,7 +245,7 @@ def _nodes(d: Deps) -> dict[str, Node]:
         return {"fields": field_results(groups, raws, s["chunks"])}
 
     async def requirements(s: TenderState) -> dict[str, Any]:
-        reqs = check_requirements(s["fields"], d.live, s["tender"])
+        reqs = check_requirements(s["fields"], d.live, s["tender"], s["chunks"])
         out: dict[str, Any] = {"requirements": reqs}
         failed = [r for r in reqs if r.verdict == "fail"]
         missing = unestablished(s["fields"])
