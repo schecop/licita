@@ -2,9 +2,13 @@
 
 **An AI agent that finds the public tenders a small company can win, and proves why.**
 
+https://github.com/user-attachments/assets/240e5809-5e96-4c82-88c6-2796f2ba7d35
+
+<sub>Demo video (74 s, muted by default; on-screen text in Spanish). Music: "Deliberate Thought" and "Funkorama" by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0.</sub>
+
 ![A tender discarded with its proof: the clause requiring on-site work in Madrid, quoted on the left, and highlighted on page 20 of the original technical pliego on the right](docs/img/discard-with-proof.png)
 
-<sub>A tender discarded with its proof: the quoted clause, highlighted in the original document. 2-minute video coming.</sub>
+<sub>A tender discarded with its proof: the quoted clause, highlighted in the original document.</sub>
 
 - **Screens Spain's public procurement feed** (~3,000 updates a day) down to the **~17 tenders a day** worth reading in full, then reads their documents and decides each one.
 - **85% of tenders routed correctly**, up from 45% after a root-cause review of every error; **no winnable tender discarded** in the labelled set.
