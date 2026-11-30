@@ -29,7 +29,7 @@ Nobody reviews by hand. Every tender ends in one of three outcomes:
 | Outcome | When |
 |---|---|
 | **Discarded** | a no-go with a proof: a rule (region, budget...), a requirement the company plainly fails (computed by code), or an excluding requirement whose clause quote checks in the pliego and whose contradicting company fact exists ("on site in Madrid, 8 h a day" vs. a company on site only in Catalonia) |
-| **Candidate** | any go, and any no-go without a proof: a wrong candidate costs minutes of reading, a wrong discard loses the tender |
+| **Candidate** | any go, and any no-go without a proof (unless the model's confidence reaches 0.90): a wrong candidate costs minutes of reading, a wrong discard loses the tender |
 | **Question to the company** | the decision hangs on a fact Licita does not know; the answer is stored and reused for every later tender |
 
 Each decision lists its reasons for and against **before** the verdict, so the verdict rests on both sides instead of being justified after the fact.
@@ -69,7 +69,7 @@ flowchart LR
 | Measure | Value |
 |---|---|
 | Winnable (labelled go) tenders discarded | 0 of 2 |
-| Tenders routed correctly | 85% (17/20); was 45% before the review (E16-E24) |
+| Tenders routed correctly | 85% (17/20) at the 0.90 threshold; was 45% before the review (E16-E24). Flat from 0.50 to 0.95: every model discard rests on a proof, none on the stated confidence |
 | Candidates that were no-gos (the cheap error) | 3 of 20 |
 | Model discards resting on a code-checked proof | 100% |
 | Fields extracted correctly | 92% (184/200) |
@@ -121,6 +121,8 @@ What building it taught:
 | The coach diagnoses first, edits field specs, keeps by a placebo-tested rule | the first coach edited a surface with no field rules and could not pass its own rule | [0007](docs/adr/0007-coach-diagnoses-then-edits-field-specs.md) |
 | The front as a product; the search as a background job streamed over SSE | a search takes minutes: the person can leave and come back; three variants compared before building one | [0008](docs/adr/0008-front-product-and-background-search.md) |
 | A read-only MCP server over the saved analyses | the consultant's own Claude reasons (and pays); Licita hands it data with citations | [0009](docs/adr/0009-mcp-server-read-only.md) |
+| The demo video generated from code (Remotion), from automated captures | reproducible with one command; chosen over HyperFrames in a bake-off on the same scene | [0010](docs/adr/0010-video-tooling.md) |
+| Deployment cut; it runs locally and the video is the demo | no time left in the week; a static demo of the saved data is the next step designed | [0011](docs/adr/0011-deployment-cut.md) |
 
 ## Limits
 
@@ -138,7 +140,7 @@ What building it taught:
 ```bash
 uv sync
 cp .env.example .env          # ANTHROPIC_API_KEY, VOYAGE_API_KEY, Langfuse keys
-uv run pytest                 # ~245 tests; never call a live model or PLACSP
+uv run pytest                 # 262 tests; never call a live model or PLACSP
 uv run licita ingest          # today's PLACSP feed into SQLite (cached, throttled)
 uv run licita inbox           # candidates after the rules
 uv run licita analyse 20967808 --today 2026-11-21   # one tender end to end (~$0.011)
@@ -147,6 +149,7 @@ uv run licita coach           # the coach's plan and cost; --run to run it
 uv run licita mcp             # the read-only MCP server, for Claude Desktop or Claude Code
 uv run uvicorn licita.api:app                        # the API the front reads (:8000)
 cd web && npm install && npm run dev                 # the front (:5173)
+cd video/remotion && npm install && npm run render   # the demo video (music mp3s: video/assets/LICENSE-music.txt)
 ```
 
 ## Repo map
@@ -156,5 +159,6 @@ cd web && npm install && npm run dev                 # the front (:5173)
 - `data/labels/`: the 20 labelled tenders, with notes · `data/company/`: the fictional company
 - `scripts/`: one script per experiment (retrieval, reading, decision A/B, A/A simulation, funnel audit...)
 - `docs/`: experiments log, ADRs, model research · `FAILURES.md` · `web/`: React + TypeScript front
+- `video/`: the demo video as code: `capture/` automated captures (Playwright), `remotion/` one scene per file, every on-screen text and number in `src/script.ts` with its source
 
-The company is fictional; every tender is public data from PLACSP. Built in one week as part of a four-project sprint.
+The company is fictional; every tender is public data from PLACSP. Built in one week as part of a four-project sprint. Code under the [MIT licence](LICENSE).
