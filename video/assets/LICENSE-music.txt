@@ -1,0 +1,17 @@
+Music in the Licita demo video. The mp3 files are not in the repository; download them to this
+folder with the names below (from https://incompetech.com/music/royalty-free/mp3-royaltyfree/<Title>.mp3).
+
+"Deliberate Thought" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+File: deliberate-thought.mp3 (part 1, 0-41 s)
+
+"Funkorama" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+File: funkorama.mp3 (part 2, from 41 s)
+
+"Groove Grove" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+File: groove-grove.mp3 (alternative for part 2; credit it instead of Funkorama if used)

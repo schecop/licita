@@ -1,0 +1,234 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #ffffff;
+      font-family: Inter, sans-serif;
+      color: #0d1526;
+    }
+    /* warm-glow equivalent of the reference, in Licita's blue -> green */
+    #d-glow {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(60% 34% at 50% 108%, rgba(16, 163, 127, 0.28), transparent 70%),
+        radial-gradient(42% 30% at 30% 104%, rgba(46, 79, 214, 0.22), transparent 70%);
+    }
+    /* title */
+    #d-title {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    #d-title .line {
+      font-size: 96px;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.05;
+    }
+    #d-title .w {
+      display: inline-block;
+    }
+    #d-title .accent {
+      color: #2e4fd6;
+    }
+    /* stage: a browser window holding the real captures, moved by the camera */
+    #d-stage {
+      position: absolute;
+      inset: 0;
+    }
+    #d-cam {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1920px;
+      height: 1080px;
+      transform-origin: 0 0;
+    }
+    #d-window {
+      position: absolute;
+      left: 120px;
+      top: 45px;
+      width: 1680px;
+      height: 989px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #f6f7f9;
+      box-shadow:
+        0 30px 80px rgba(13, 21, 38, 0.18),
+        0 0 0 1px rgba(13, 21, 38, 0.08);
+    }
+    #d-chrome {
+      height: 44px;
+      background: #eef1f5;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 18px;
+      border-bottom: 1px solid rgba(13, 21, 38, 0.06);
+    }
+    #d-chrome .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #d5dae2;
+    }
+    #d-chrome .url {
+      margin-left: 18px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 15px;
+      color: #5a6577;
+    }
+    .shot {
+      position: absolute;
+      left: 0;
+      top: 44px;
+      width: 1680px;
+      height: 945px;
+    }
+    .shot img {
+      width: 1680px;
+      height: 945px;
+      display: block;
+    }
+    /* captions: one idea per screen, big enough to read muted */
+    .cap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 64px;
+      display: flex;
+      justify-content: center;
+    }
+    .cap .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 18px;
+      padding: 22px 36px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow:
+        0 16px 50px rgba(13, 21, 38, 0.16),
+        0 0 0 1px rgba(13, 21, 38, 0.06);
+      font-size: 46px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .cap .mono {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 34px;
+      font-weight: 500;
+      color: #2e4fd6;
+      background: #e9eefe;
+      padding: 6px 14px;
+      border-radius: 12px;
+    }
+    .cap .badge {
+      font-size: 34px;
+      font-weight: 600;
+      color: #c2410c;
+      background: #fdebe2;
+      padding: 8px 18px;
+      border-radius: 999px;
+    }
+    .cap .code {
+      font-size: 34px;
+      font-weight: 600;
+      color: #0b6e55;
+      background: #e3f6f0;
+      padding: 8px 18px;
+      border-radius: 999px;
+    }
+  </style>
+
+  <div id="root" data-composition-id="discard" data-width="1920" data-height="1080">
+    <div id="d-glow"></div>
+
+    <div id="d-title" class="clip" data-start="0" data-duration="3">
+      <div class="line"><span class="w" id="d-t1">Cada</span> <span class="w" id="d-t2">descarte,</span></div>
+      <div class="line">
+        <span class="w" id="d-t3">con</span> <span class="w" id="d-t4">su</span>
+        <span class="w accent" id="d-t5">prueba.</span>
+      </div>
+    </div>
+
+    <!-- data-hold: the camera rests on the quote and on the highlighted line so they can be read -->
+    <div id="d-stage" class="clip" data-start="2.4" data-duration="17.6" data-layout-allow-overflow data-hold>
+      <div id="d-cam">
+        <div id="d-window">
+          <div id="d-chrome">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span class="url" data-layout-ignore>licita · /app/t/20913966</span>
+          </div>
+          <div class="shot" id="d-shot-a"><img src="assets/discard.png" alt="" /></div>
+          <div class="shot" id="d-shot-b"><img src="assets/discard-cited.png" alt="" /></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="d-cap1" class="cap clip" data-start="3.6" data-duration="4.6">
+      <div class="pill" id="d-cap1-in">Licita lee el pliego y cita la cláusula exacta</div>
+    </div>
+    <div id="d-cap2" class="cap clip" data-start="9.6" data-duration="5.4">
+      <div class="pill" id="d-cap2-in"><span class="mono">Pliego técnico · p. 20</span> resaltada en el original</div>
+    </div>
+    <div id="d-cap3" class="cap clip" data-start="16" data-duration="4">
+      <div class="pill" id="d-cap3-in">
+        <span>Cláusula + dato de la empresa</span><span class="code">comprobados por código</span>
+        <span class="badge">Descartada</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Canvas coordinates of the two targets (capture px * 0.875 + window offset 120, 89)
+    const QUOTE = { x: 697, y: 509, s: 1.75 };
+    const MARK = { x: 1464, y: 446, s: 1.95 };
+    const at = (p) => ({ x: 960 - p.s * p.x, y: 540 - p.s * p.y, scale: p.s });
+
+    const tl = gsap.timeline({ paused: true });
+
+    // title: per word, blur 6 -> 0, no translate; hold; blur out
+    const words = ["#d-t1", "#d-t2", "#d-t3", "#d-t4", "#d-t5"];
+    // frame 0 is the thumbnail: the first word is already half there
+    words.forEach((w, i) =>
+      tl.fromTo(
+        w,
+        { opacity: i === 0 ? 0.5 : 0, filter: `blur(${i === 0 ? 3 : 6}px)` },
+        { opacity: 1, filter: "blur(0px)", duration: 0.13, ease: "power4.out" },
+        i * 0.09,
+      ),
+    );
+    tl.to(words, { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power3.in", stagger: 0.03 }, 2.45);
+
+    // the window arrives through blur, slightly large, and settles
+    tl.fromTo("#d-window", { opacity: 0, filter: "blur(14px)", scale: 1.04 }, { opacity: 1, filter: "blur(0px)", scale: 1, duration: 0.7, ease: "expo.out" }, 2.4);
+    tl.set("#d-shot-b", { opacity: 0 }, 0);
+
+    // camera: push into the decision card's quote (both-way ease)
+    tl.fromTo("#d-cam", { x: 0, y: 0, scale: 1 }, { ...at(QUOTE), duration: 1.4, ease: "power2.inOut" }, 3.3);
+
+    // the citation is followed: blur swap on the same stage, then the camera travels to the highlight
+    tl.to("#d-shot-a", { opacity: 0, filter: "blur(8px)", duration: 0.18, ease: "power3.in" }, 8.2);
+    tl.fromTo("#d-shot-b", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power4.out" }, 8.3);
+    tl.to("#d-cam", { ...at(MARK), duration: 1.1, ease: "power2.inOut" }, 8.35);
+
+    // pull back to the whole page for the verdict
+    tl.to("#d-cam", { x: 0, y: 0, scale: 1, duration: 1.2, ease: "power2.inOut" }, 15.0);
+    tl.to("#d-window", { opacity: 0, filter: "blur(14px)", duration: 0.25, ease: "power3.in" }, 19.6);
+
+    // captions: arrive through blur, leave faster
+    [["#d-cap1-in", 3.6, 8.2], ["#d-cap2-in", 9.6, 15.0], ["#d-cap3-in", 16.0, 19.6]].forEach(([el, a, b]) => {
+      tl.fromTo(el, { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.25, ease: "expo.out" }, a);
+      tl.to(el, { opacity: 0, filter: "blur(8px)", duration: 0.15, ease: "power3.in" }, b - 0.2);
+    });
+
+    window.__timelines["discard"] = tl;
+  </script>
+</template>

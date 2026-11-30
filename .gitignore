@@ -24,3 +24,18 @@ dist/
 # Front
 web/node_modules/
 web/dist/
+
+# Video (generated from code; reference, captures and renders stay local)
+video/**/node_modules/
+video/hyperframes/.hyperframes/
+video/hyperframes/assets/
+video/hyperframes/CLAUDE.md
+video/hyperframes/AGENTS.md
+video/.agents/
+video/.claude/
+video/skills-lock.json
+video/remotion/public/
+video/assets/*.mp3
+video/ref/
+video/captures/
+video/out/

@@ -1,0 +1,23 @@
+{
+  "name": "licita-video-remotion",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "assets": "node ../scripts/assets.mjs",
+    "render": "npm run assets && remotion render src/index.ts Licita ../out/licita-demo.mp4 --codec h264",
+    "stills": "npm run assets && node ../scripts/stills.mjs",
+    "render:bakeoff": "npm run assets && remotion render src/index.ts Bakeoff ../out/bakeoff-remotion.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "@remotion/google-fonts": "4.0.547",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.8",
+    "typescript": "5.8.3"
+  }
+}

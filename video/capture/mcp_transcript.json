@@ -1,0 +1,60 @@
+{
+  "_source": "Real outputs of the licita MCP server (list_tenders, get_tender, search_pliego), called from a Claude Code session on 2026-11-27 with LICITA_TODAY=2026-11-21 data. Tool results are trimmed to the lines shown on screen, never edited. The answer was written by Claude from these outputs only. search_pliego cost $0.0003.",
+  "question": "Tengo un cliente que hace datos y cloud. ¿Puede presentarse a la de ciberseguridad de RTPA? ¿Y si subcontrata el SOC?",
+  "question_screen": "¿Podemos presentarnos a la de ciberseguridad de RTPA? ¿Y si subcontratamos el SOC?",
+  "_question_screen_note": "v2 of the video (27 Nov), after a cold review: the same question in the company's voice instead of a consultant's. The tools take no question text (only the tender number and the search query), so the calls, outputs and answer are unchanged; the answer already speaks of 'la empresa'.",
+  "calls_screen": {
+    "_note": "Plain-language labels for each call, for a non-technical viewer; the tool name stays as a small tag.",
+    "list_tenders": { "label": "Licitaciones analizadas", "result": "20 analizadas · 5 candidatas · 15 descartadas" },
+    "get_tender": { "label": "Análisis de la licitación", "result": "Descartada · 3 requisitos, cada uno con su cláusula" },
+    "search_pliego": { "label": "Búsqueda en el pliego", "result": "PCAP p. 85 · Subcontratación" }
+  },
+  "calls": [
+    {
+      "tool": "list_tenders",
+      "args": {},
+      "result_lines": [
+        "20 licitaciones analizadas · 5 candidatas · 15 descartadas",
+        "20958050 · Servicio gestionado de ciberseguridad y CISOaaS y SOC 24x7 · RTPA · 121.686,73 € · descartada"
+      ]
+    },
+    {
+      "tool": "get_tender",
+      "args": { "tender": "20958050" },
+      "result_lines": [
+        "no_go · comprobado por código: la cláusula y el dato de la empresa",
+        "PCAP p. 8: «está integrado en la Red Nacional de SOC (RNS) coordinada por el CCN-CERT»",
+        "PPT p. 3: «un servicio de Security Operations Center (SOC) 24x7»",
+        "PCAP p. 9: «Ingeniero de ciberseguridad / responsable técnico SOC»",
+        "a favor: solvencia económica 1.400.000 € frente a 219.036,11 € · ENS medio"
+      ]
+    },
+    {
+      "tool": "search_pliego",
+      "args": { "tender": "20958050", "query": "subcontratación del servicio SOC" },
+      "result_lines": [
+        "PCAP p. 85 · Anexo XII, 2.2 Subcontratación: «Como regla general, el Proveedor no podrá subcontratar la prestación de los servicios que le han sido encomendados.»",
+        "PCAP p. 85: «… solicitar su autorización previa por escrito …» (con un mes de antelación)"
+      ]
+    }
+  ],
+  "answer_screen": {
+    "_note": "The answer below, shortened for the screen: same claims, same citations, nothing added.",
+    "lead": "No encaja tal como está. Tres requisitos, comprobados por código:",
+    "points": [
+      { "text": "SOC integrado en la Red Nacional del CCN-CERT, nivel Plata", "cite": "PCAP p. 8" },
+      { "text": "El objeto es un SOC 24x7: la empresa no presta SOC", "cite": "PPT p. 3" },
+      { "text": "Responsable técnico SOC con 2 años en Microsoft Sentinel", "cite": "PCAP p. 9" }
+    ],
+    "sub": { "text": "¿Subcontratar? «Como regla general, el Proveedor no podrá subcontratar»", "cite": "PCAP p. 85" },
+    "unverified": "Si un SOC ajeno valdría para la certificación: no está verificado."
+  },
+  "answer": [
+    "No encaja tal como está. Licita la descarta con tres requisitos comprobados por código contra el pliego y los datos de la empresa:",
+    "• Exige un SOC integrado en la Red Nacional de SOC del CCN-CERT, nivel Plata (PCAP p. 8), y la empresa no tiene esa certificación.",
+    "• El objeto es un SOC 24x7 y CISOaaS (PPT p. 3): la empresa declara no prestar SOC.",
+    "• Pide un responsable técnico SOC con 2 años en Microsoft Sentinel (PCAP p. 9), un perfil que la plantilla no tiene.",
+    "¿Subcontratar? El pliego dice que «como regla general, el Proveedor no podrá subcontratar», salvo autorización previa por escrito con un mes de antelación (PCAP p. 85). Si un SOC ajeno serviría para acreditar la certificación RNS, estos fragmentos no lo dicen: no está verificado.",
+    "A su favor: cumple la solvencia económica (1.400.000 € frente a 219.036,11 €) y el ENS en categoría media."
+  ]
+}
