@@ -6,10 +6,6 @@ https://github.com/user-attachments/assets/240e5809-5e96-4c82-88c6-2796f2ba7d35
 
 <sub>Demo video (74 s, muted by default; on-screen text in Spanish). Music: "Deliberate Thought" and "Funkorama" by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0.</sub>
 
-![A tender discarded with its proof: the clause requiring on-site work in Madrid, quoted on the left, and highlighted on page 20 of the original technical pliego on the right](docs/img/discard-with-proof.png)
-
-<sub>A tender discarded with its proof: the quoted clause, highlighted in the original document.</sub>
-
 - **Screens Spain's public procurement feed** (~3,000 updates a day) down to the **~17 tenders a day** worth reading in full, then reads their documents and decides each one.
 - **85% of tenders routed correctly**, up from 45% after a root-cause review of every error; **no winnable tender discarded** in the labelled set.
 - **Every discard is proven,** never a hunch: by a rule, by a requirement computed by code, or by the model citing the tender's clause and the company fact it contradicts, both checked by code.
@@ -61,6 +57,10 @@ flowchart LR
 - **A company profile that learns.** Answers and corrections are versioned facts, read by the rules and by the decision; a question is asked once.
 - **Observable and metered.** One Langfuse trace per tender; every paid call goes into a ledger with a hard budget cap.
 - **Ask Claude about any tender.** A read-only MCP server (`list_tenders`, `get_tender`, `search_pliego`) lets a consultant's own Claude answer questions the front does not foresee, with Licita's citations ([ADR-0009](docs/adr/0009-mcp-server-read-only.md)).
+
+![A tender discarded with its proof: the clause requiring on-site work in Madrid, quoted on the left, and highlighted on page 20 of the original technical pliego on the right](docs/img/discard-with-proof.png)
+
+<sub>A tender discarded with its proof: the quoted clause, highlighted in the original document.</sub>
 
 ## How I know it works
 
