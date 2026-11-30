@@ -4,7 +4,7 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 
 **Classes:** ingestion · PDF parsing · retrieval · extraction · rules · model · labels · front
 
-**Summary by class:** ingestion 4 · rules 9 · PDF parsing 4 · extraction 8 · model 5 · labels 2 · front 3
+**Summary by class:** ingestion 4 · rules 9 · PDF parsing 4 · extraction 8 · model 5 · labels 2 · front 4
 
 <!-- Template:
 ## YYYY-MM-DD · <short title>
@@ -14,6 +14,13 @@ Every real failure, newest first: symptom, how it was found (trace, eval, test),
 - **Fix:**
 - **Regression test / eval case:**
 -->
+
+## 2026-11-27 · A PDF that fails to load takes the whole tender page down
+- **Symptom:** in the video's automated captures (Playwright's bundled Chromium 131), `/app/t/<n>` showed the full-page «Algo ha fallado al cargar la página» instead of the tender: the analysis, which does not need the PDF, was lost with it.
+- **Found by:** manual run of `video/capture/capture.ts` (console: `UnknownErrorException` in react-pdf's `<Document>`, caught by React Router's error boundary).
+- **Root cause (front):** react-pdf 11 (pdf.js 5) needs a newer browser engine than Chromium 131, and the PDF viewer has no error boundary of its own, so its render error climbs to the route's boundary. In current Chrome it works, which is why the browser checks never saw it.
+- **Fix:** captures run on the installed Chrome (`channel: 'chrome'`). In the product, `PdfBoundary` (`web/src/components/PdfViewer.tsx`) wraps the document only: a render error stays in the PDF pane, which shows «No se ha podido mostrar el pliego» with «Descargar el pliego» and «Reintentar»; the toolbar and the analysis beside it keep working; it resets when another document is picked. Checked on the failing browser itself (Playwright's Chromium 131 on `/app/t/20913966`: no route error screen, analysis shown, fallback shown) and on current Chrome (the cited page still opens, p. 20 highlighted).
+- **Regression test / eval case:** `web/src/test/pdf.test.tsx`: react-pdf's `<Document>` mocked to throw; the analysis next to it stays, the fallback and the download link show.
 
 ## 2026-11-26 · Every certification check cited the first certification's clause, code no-gos included
 - **Symptom:** in 20958050 the check "Red Nacional de SOC (RNS) … nivel PLATA" (open) cited the ENS sentence ("Certificación de conformidad con el Esquema Nacional de Seguridad…"), not the RNS one. Worse, 20958054 was **discarded by code** on six failed certifications (ISO 45001, ISO 14001, IEC 62443-3-3/-4-1/-4-2, ISO/IEC 33000), each citing the ENS sentence: a no-go whose quote does not contain what it says the company fails, against rule 1. Same pattern in 20957685, 20957310, 20571167 (5 of the 20 analyses).

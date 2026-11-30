@@ -1,5 +1,5 @@
-import { ChevronLeft, ChevronRight, Download, FileX, Loader2, ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Download, FileWarning, FileX, Loader2, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
+import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Document, Page, pdfjs } from 'react-pdf'
 import 'react-pdf/dist/Page/TextLayer.css'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
@@ -128,25 +128,61 @@ export function PdfViewer({ number, documents, target, className }: { number: st
       )}
       <div ref={box} className="min-h-0 flex-1 overflow-auto bg-muted/60 p-4">
         {file && (
-          <Document
-            file={file}
-            onLoadSuccess={({ numPages }) => setPages(numPages)}
-            loading={<Loading />}
-            error={<p className="p-6 text-sm text-danger">No se ha podido abrir el PDF.</p>}
-          >
-            <Page
-              key={`${doc}-${page}`}
-              pageNumber={Math.min(page, pages || page)}
-              width={width * zoom}
-              customTextRenderer={renderer}
+          // a render error in pdf.js (e.g. a browser too old for it) stays in this pane: the analysis
+          // beside it and the download link above keep working (FAILURES.md, 27 Nov)
+          <PdfBoundary key={file} file={file}>
+            <Document
+              file={file}
+              onLoadSuccess={({ numPages }) => setPages(numPages)}
               loading={<Loading />}
-              className="mx-auto w-fit overflow-hidden rounded-md shadow-pop"
-            />
-          </Document>
+              error={<p className="p-6 text-sm text-danger">No se ha podido abrir el PDF.</p>}
+            >
+              <Page
+                key={`${doc}-${page}`}
+                pageNumber={Math.min(page, pages || page)}
+                width={width * zoom}
+                customTextRenderer={renderer}
+                loading={<Loading />}
+                className="mx-auto w-fit overflow-hidden rounded-md shadow-pop"
+              />
+            </Document>
+          </PdfBoundary>
         )}
       </div>
     </div>
   )
+}
+
+/** Catches a render error of the PDF viewer so it never climbs to the route's error screen. */
+export class PdfBoundary extends Component<{ file: string; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error('PDF viewer failed', error)
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <Empty icon={<FileWarning />} title="No se ha podido mostrar el pliego">
+        <span className="block">Este navegador no puede mostrarlo aquí. El análisis sigue disponible, y el documento se puede descargar.</span>
+        <span className="mt-3 flex justify-center gap-2">
+          <Button variant="secondary" size="sm" asChild>
+            <a href={this.props.file} download>
+              <Download /> Descargar el pliego
+            </a>
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => this.setState({ failed: false })}>
+            <RotateCw /> Reintentar
+          </Button>
+        </span>
+      </Empty>
+    )
+  }
 }
 
 function Loading() {
